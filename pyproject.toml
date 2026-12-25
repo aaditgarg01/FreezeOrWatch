@@ -26,3 +26,6 @@ dev = [
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+
+[tool.setuptools.packages.find]
+include = ["simulator*", "features*", "models*", "policy*", "eval*"]
