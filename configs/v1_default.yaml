@@ -1,0 +1,128 @@
+# Freeze or Watch — v1 default configuration
+# Starting assumptions marked for transparency; never tuned to hit target metrics.
+
+sim_start_time: "2026-01-01T00:00:00Z"
+horizon_days: 30
+
+# Disjoint seeds + strictly chronological windows across train / calibration / test.
+splits:
+  train_window_days: [0, 15]
+  cal_window_days: [15, 22]
+  test_window_days: [22, 30]
+  train_seeds: [100, 101, 102, 103, 104]
+  cal_seeds: [200, 201, 202]
+  test_seeds:
+    - 300
+    - 301
+    - 302
+    - 303
+    - 304
+    - 305
+    - 306
+    - 307
+    - 308
+    - 309
+    - 310
+    - 311
+    - 312
+    - 313
+    - 314
+    - 315
+    - 316
+    - 317
+    - 318
+    - 319
+
+population:
+  num_accounts: 1000
+  bank_ids: ["bank_a", "bank_b", "bank_c"]
+  account_type_weights:
+    consumer: 0.65
+    student: 0.20
+    small_business: 0.15
+  # Account ages relative to sim_start_time (days)
+  account_age_days_min: 14
+  account_age_days_max: 1460
+  # Initial balances (USD) — log-normal parameters (meanlog, sigma)
+  initial_balance_params:
+    consumer: [7.8, 0.7]
+    student: [6.7, 0.6]
+    small_business: [9.1, 0.8]
+  # Shared channels and external pools used by BOTH normal and mule transactions
+  channels: ["ach", "instant_transfer", "card_transfer", "wire", "bill_pay"]
+  num_external_sources: 25
+  num_external_dests: 25
+
+normal:
+  # Salaries / revenue credits per account over horizon
+  salary_prob_by_type:
+    consumer: 0.90
+    student: 0.55
+    small_business: 0.95
+  salary_amount_params:
+    consumer: [7.6, 0.35]
+    student: [6.4, 0.40]
+    small_business: [8.4, 0.55]
+  # Bills & merchant spend (average events per account per day)
+  bill_rate_per_day: 0.18
+  merchant_rate_per_day: 0.45
+  # Normal peer-to-peer transfers (average events per account per day)
+  peer_rate_per_day: 0.14
+  # Normal external transfers (same ext_dst pool & channels as mule cash-out)
+  normal_external_out_rate_per_day: 0.08
+  # Legitimate fast pass-through (rent splitting, shared trip pools, freelance payouts)
+  # Intentionally overlaps with mule fan-in / cash-out in degree, amount, channels, timing.
+  pass_through_events_per_30d: 75
+  pass_through_senders_min: 3
+  pass_through_senders_max: 6
+  pass_through_amount_min: 90.0
+  pass_through_amount_max: 1400.0
+  pass_through_inflow_span_minutes_min: 10
+  pass_through_inflow_span_minutes_max: 360
+  pass_through_dwell_minutes_min: 5
+  pass_through_dwell_minutes_max: 180
+  pass_through_payout_frac_min: 0.75
+  pass_through_payout_frac_max: 1.00
+  pass_through_payout_legs_min: 1
+  pass_through_payout_legs_max: 3
+  pass_through_external_payout_prob: 0.75
+  pass_through_external_sender_prob: 0.20
+
+mule:
+  # v1 pattern only: fan-in then cash-out
+  num_scenarios_per_30d: 40
+  senders_min: 3
+  senders_max: 8
+  amount_min: 120.0
+  amount_max: 1800.0
+  inflow_span_minutes_min: 10
+  inflow_span_minutes_max: 480
+  dwell_minutes_min: 5
+  dwell_minutes_max: 240
+  cashout_frac_min: 0.80
+  cashout_frac_max: 1.00
+  cashout_legs_min: 1
+  cashout_legs_max: 3
+  external_sender_prob: 0.25
+  label_delay_hours: 24.0
+  # Channel probabilities drawn from the shared channel list (all 5 channels remain nonzero)
+  fanin_channel_weights:
+    ach: 0.22
+    instant_transfer: 0.36
+    card_transfer: 0.24
+    wire: 0.14
+    bill_pay: 0.04
+  cashout_channel_weights:
+    ach: 0.22
+    instant_transfer: 0.34
+    card_transfer: 0.18
+    wire: 0.22
+    bill_pay: 0.04
+
+costs:
+  false_freeze_cost:
+    consumer: 500.0
+    student: 200.0
+    small_business: 1500.0
+  review_cost: 0.0
+  sensitivity_multipliers: [0.5, 1.0, 2.0, 4.0]
