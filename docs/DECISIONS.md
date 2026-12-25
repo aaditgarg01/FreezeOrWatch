@@ -91,6 +91,12 @@ Recorded on 2026-12-25 following review of [Freeze or Watch PRD and TRD.pdf](Fre
     - Context: `oracle_timing_peak = $31,404.71/seed` (`98.37%` in-window recovery); `wait_from_trigger − base = +$1,356.60/seed` (`[−$950.11, +$3,663.31]`); `oracle_v1_first_inflow` `net_at_freeze = $8,092.21/seed`.
     - **Decision: NO-GO on timing/stopping.** Do not build the survival model or backward-regression stopping policy. The dominant bottleneck is **detection** (`+$26,912/seed` detection gap vs. `+$1,904/seed` pure timing gap; `57/64` active mules missed under `ff_rate <= 0.40%`). Next step: detection plan in [`docs/V2_DETECTION_PLAN.md`](V2_DETECTION_PLAN.md).
 
+14. **Pre-registered v2 detection experiment rules (frozen before running Exp 1 & Exp 2).**
+    - Learning curve uses disjoint nested training seeds **`1000–1039`** (`5 / 10 / 20 / 40` seeds, days `[0, 15)`) and fixed disjoint calibration seeds **`1100–1104`** (days `[15, 22)`). Primary baseline is the **new 5-seed model (`1000–1004`, cal `1100–1104`)** so training size and calibration never vary together (frozen v1 model shown as context only).
+    - **Gate 1 evaluates the `40`-seed model only** on extended tuning seeds **`500–514`** (15 seeds, days `[22, 30)`, `C=1.0x`, `ff_rate <= 0.40%`). Passes iff all three hold: (1) paired `net_at_freeze` gain `(40 − 5) >= +$1,500/seed` (no `%` alternative), (2) `>= 3` more active mules caught in total across `500–514`, and (3) higher raw decision PR-AUC than the 5-seed model.
+    - **Gate 2** (only if Gate 1 passes): both `5`-seed and `40`-seed models use the **exact same threshold-tuning procedure** on `500–514`, frozen before running `400–419` once.
+    - Experiment 2 missed-mule failure analysis stays on **`500–504`** only. Test seeds `400–419` stay untouched.
+
 ## Answers to PRD/TRD Open Questions
 
 | # | Topic | v1 Decision |
