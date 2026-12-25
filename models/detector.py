@@ -227,12 +227,30 @@ class MuleDetector:
                     return _review_prediction(self.model_version, f"non_finite_feature:{col}")
                 row.append(val)
             arr = np.asarray([row], dtype=np.float64)
-            p_raw = float(self._model.predict_proba(arr)[0, 1])
-            p_cal = (
-                float(np.clip(self._calibrator.predict([p_raw])[0], 0.0, 1.0))
-                if self._calibrator is not None
-                else p_raw
-            )
+            booster = getattr(self._model, "booster_", None)
+            if booster is not None:
+                p_raw = float(booster.predict(arr)[0])
+            else:
+                p_raw = float(self._model.predict_proba(arr)[0, 1])
+            if self._calibrator is not None:
+                if hasattr(self._calibrator, "X_thresholds_") and hasattr(
+                    self._calibrator, "y_thresholds_"
+                ):
+                    p_cal = float(
+                        np.clip(
+                            np.interp(
+                                p_raw,
+                                self._calibrator.X_thresholds_,
+                                self._calibrator.y_thresholds_,
+                            ),
+                            0.0,
+                            1.0,
+                        )
+                    )
+                else:
+                    p_cal = float(np.clip(self._calibrator.predict([p_raw])[0], 0.0, 1.0))
+            else:
+                p_cal = p_raw
             if not (np.isfinite(p_raw) and np.isfinite(p_cal)):
                 return _review_prediction(self.model_version, "non_finite_prediction")
             return DetectorPrediction(
