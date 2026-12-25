@@ -133,3 +133,5 @@ python3.13 -m venv .venv && .venv/bin/pip install -r requirements-lock.txt
 # Fast check when models already exist (does not rerun test seeds or overwrite results/)
 .venv/bin/python -m eval.reproduce_v2 --verify-only
 ```
+
+**Note:** `--train-if-missing` may warn about an `lc_40` SHA-256 mismatch. This is expected if the run ends with the exact per-seed match and exit code 0.
