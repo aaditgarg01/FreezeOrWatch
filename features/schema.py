@@ -25,15 +25,15 @@ CANONICAL_ACCOUNT_TYPES: Tuple[str, ...] = (
 CHANNEL_COLUMNS: Tuple[str, ...] = tuple(f"channel_{ch}" for ch in CANONICAL_CHANNELS)
 ACCOUNT_TYPE_COLUMNS: Tuple[str, ...] = tuple(f"acct_type_{t}" for t in CANONICAL_ACCOUNT_TYPES)
 
-# Single-transaction baseline features (DECISIONS.md #6):
-# amount, direction, channel, account_type, balance, account_age_hours.
+# Single-transaction baseline features (DECISIONS.md #6, #9):
+# amount, direction, channel, account_type, balance.
+# (`account_age_hours` dropped after train-seed LOSO ablation; DECISIONS.md #9.)
 TXN_ONLY_FEATURE_COLUMNS: Tuple[str, ...] = (
     "amount",
     "direction_is_in",
     *CHANNEL_COLUMNS,
     *ACCOUNT_TYPE_COLUMNS,
     "balance",
-    "account_age_hours",
 )
 
 # Rolling window features (inclusive [t - W, t]) over 5m, 1h, 24h, and 7d.

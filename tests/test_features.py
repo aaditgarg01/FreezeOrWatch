@@ -53,6 +53,8 @@ class TestFeatures(unittest.TestCase):
             cum_cols = [c for c in cols if c.endswith("_cum") or c.startswith("prior_")]
             self.assertEqual(cum_cols, [], f"Cumulative features found: {cum_cols}")
             self.assertNotIn("counterparty_is_new", cols)
+            # Dropped after LOSO ablation (DECISIONS.md #9)
+            self.assertNotIn("account_age_hours", cols)
 
         ft = build_feature_table(self.sim, include_graph=True)
         self.assertEqual(tuple(ft.features.columns), FEATURE_COLUMNS)

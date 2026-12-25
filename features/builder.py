@@ -276,8 +276,7 @@ class PointInTimeFeatureBuilder:
         is_in: bool,
         now_ns: int,
     ) -> Dict[str, float]:
-        opened_ns = _ts_to_ns(snapshot.opened_at)
-        age_hours = max(0.0, (now_ns - opened_ns) / _NS_PER_HOUR)
+        del now_ns  # kept in signature for parity with `_extract_full`
         ch_idx = _CHANNEL_INDEX.get(event.channel, -1)
         at_idx = _ACCT_TYPE_INDEX.get(snapshot.account_type, -1)
 
@@ -290,7 +289,6 @@ class PointInTimeFeatureBuilder:
         for i, at in enumerate(CANONICAL_ACCOUNT_TYPES):
             feats[f"acct_type_{at}"] = 1.0 if i == at_idx else 0.0
         feats["balance"] = float(snapshot.balance)
-        feats["account_age_hours"] = float(age_hours)
         return feats
 
     def _extract_full(

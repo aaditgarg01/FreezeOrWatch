@@ -48,6 +48,13 @@ Recorded on 2026-12-25 following review of [Freeze or Watch PRD and TRD.pdf](Fre
    - Pre-inflow mule rows AND later mule rows once stolen funds have been drained (`stolen_balance_after == 0`, including the final cash-out that empties stolen funds) are **excluded** from training positives and PR-AUC evaluation.
    - Hidden provenance fields (`is_stolen`, `stolen_balance_after`, `first_stolen_inflow_at`, `scenario_id`) may define labels and evaluation metrics only — never features.
 
+9. **Dropped `account_age_hours` from all v1 feature variants after LOSO ablation.**
+   - Leave-one-seed-out ablation on train seeds `100–104` (days `[0, 15)`, fixed `DetectorConfig`, raw decision PR-AUC) showed LightGBM was overfitting to account ages across ~100 training mules:
+     - `full`: `0.2739` → **`0.3178`** (`+0.0439`, improved in `4/5` folds)
+     - `no_graph`: `0.2647` → **`0.3156`** (`+0.0509`, improved in `4/5` folds)
+     - `txn_only`: `0.0829` → **`0.1163`** (`+0.0334`, improved in `5/5` folds)
+   - Removed `account_age_hours` from `TXN_ONLY_FEATURE_COLUMNS` (and therefore `NON_GRAPH_FEATURE_COLUMNS` and `FEATURE_COLUMNS`); all variants now have `11` / `54` / `66` features. Retrained and recalibrated all three variants on `100–104` / `200–202` without touching hyperparameters, simulator, or test seeds.
+
 ## Answers to PRD/TRD Open Questions
 
 | # | Topic | v1 Decision |
