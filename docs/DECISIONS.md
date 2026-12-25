@@ -55,6 +55,21 @@ Recorded on 2026-12-25 following review of [Freeze or Watch PRD and TRD.pdf](Fre
      - `txn_only`: `0.0829` → **`0.1163`** (`+0.0334`, improved in `5/5` folds)
    - Removed `account_age_hours` from `TXN_ONLY_FEATURE_COLUMNS` (and therefore `NON_GRAPH_FEATURE_COLUMNS` and `FEATURE_COLUMNS`); all variants now have `11` / `54` / `66` features. Retrained and recalibrated all three variants on `100–104` / `200–202` without touching hyperparameters, simulator, or test seeds.
 
+10. **Frozen v1 policy definitions before evaluating unseen test seeds (`300–319`).**
+    - **Kept `ev_rule` as originally specified** (`B = snapshot.balance`, `F = p * B - (1 - p) * C > 0`).
+    - **Added `ev_recent_inflow` (`B = min(snapshot.balance, in_sum_24h)`, public fields only)**: explicitly logged as **added after seeing initial calibration-seed results** for `ev_rule` (where total balance `B` caused excessive false freezes on high-balance legit accounts, e.g., `5.0%` at `1.0x`). Test seeds `300–319` remained completely untouched when this policy was designed.
+    - **Per-`C` tuned thresholds** (full replay on `cal_seeds=[200, 201, 202]`, `cal_window_days=[15, 22)`, `never_freeze` included, variant=`full`, `model_version=lgbm-full-41768ff0-v1`):
+      - Unconstrained max net value: `0.5x → 0.30`, `1.0x → 0.35`, `2.0x → 0.55`, `4.0x → 0.60`.
+      - With `false_freeze_rate <= 0.5%`: `0.5x → 0.55`, `1.0x → 0.55`, `2.0x → 0.55`, `4.0x → 0.60`.
+    - **Dual net-value reporting**: primary metric is `net_value` (includes stolen funds held at freeze **and** post-freeze stolen inflow); secondary metric is `net_value_at_freeze` (stolen funds held at freeze time only).
+    - **Policy freeze**: all policy definitions, parameters, and thresholds saved in `data/policies/full/policy_bundle.json` are **frozen** prior to generating any test seed (`300–319`). No retuning on test seeds.
+
+11. **Pre-registered v1 test benchmark rules (frozen before generating test seeds `300–319`).**
+    - Frozen policy bundle committed at [`configs/policy_bundle_v1.json`](../configs/policy_bundle_v1.json) (`config_hash: 41768ff01cae`, `model_version: lgbm-full-41768ff0-v1`). `eval/` loads all tuned thresholds strictly from this file and refuses to run on a `config_hash` or `model_version` mismatch.
+    - **Headline comparison**: `C = 1.0x`, primary metric **`net_total`** (`net_value`, incl. post-freeze stolen inflow), comparing **`tuned_ff<=0.5%`** vs. **`ev_recent_inflow`**, reported alongside **`net_at_freeze`** (secondary) and **`false_freeze_rate`**.
+    - **False-freeze target gate**: any policy with **`false_freeze_rate > 0.5%` (`> 0.005`)** on the unseen test seeds is explicitly reported as **FAILING the false-freeze target**, regardless of its net value.
+    - Full benchmark reports all 6 policies (`fixed_p>0.9`, `tuned_thr`, `tuned_ff<=0.5%`, `ev_rule`, `ev_recent_inflow`, `oracle_upper_bound`) across `C = 0.5x, 1.0x, 2.0x, 4.0x` with mean and 95% confidence intervals across the 20 unseen seeds (`300–319`), plus detector variant comparison (`full`, `no_graph`, `txn_only`).
+
 ## Answers to PRD/TRD Open Questions
 
 | # | Topic | v1 Decision |

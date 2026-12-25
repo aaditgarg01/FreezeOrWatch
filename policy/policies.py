@@ -174,6 +174,51 @@ class EVPolicy:
         return PolicyDecision("CLEAR", ev, bal, p, cost, self.policy_version, "ev<=0")
 
 
+class EVRecentInflowPolicy(EVPolicy):
+    """Expected-value rule using `B = min(balance, inflow_24h)` (public fields only).
+
+    Added after inspecting calibration-seed results for `ev_rule` (DECISIONS.md #10).
+    Never sees `stolen_balance`; returns `REVIEW` if `in_sum_24h` is unavailable.
+    """
+
+    is_oracle: bool = False
+
+    def __init__(
+        self,
+        false_freeze_cost_by_type: Mapping[str, float],
+        cost_multiplier: float = 1.0,
+        review_cost: float = 0.0,
+        policy_version: Optional[str] = None,
+    ) -> None:
+        super().__init__(
+            false_freeze_cost_by_type=false_freeze_cost_by_type,
+            cost_multiplier=cost_multiplier,
+            review_cost=review_cost,
+            policy_version=policy_version or f"ev_recent_inflow_c{cost_multiplier:.2f}x-v1",
+        )
+
+    def decide(
+        self,
+        snapshot: AccountSnapshot,
+        prediction: DetectorPrediction,
+        recent_inflow_24h: Optional[float] = None,
+    ) -> PolicyDecision:
+        cost = self._cost(snapshot.account_type)
+        bal = float(snapshot.balance)
+        if snapshot.frozen:
+            return PolicyDecision("CLEAR", None, bal, prediction.p_mule, cost, self.policy_version, "already_frozen")
+        if prediction.status == "REVIEW" or prediction.p_mule is None:
+            return PolicyDecision("REVIEW", None, bal, None, cost, self.policy_version, prediction.reason or "model_review")
+        if recent_inflow_24h is None:
+            return PolicyDecision("REVIEW", None, bal, None, cost, self.policy_version, "missing_in_sum_24h")
+        b_at_risk = max(0.0, min(bal, float(recent_inflow_24h)))
+        p = float(prediction.p_mule)
+        ev = p * b_at_risk - (1.0 - p) * cost
+        if ev > 0.0:
+            return PolicyDecision("FREEZE", ev, b_at_risk, p, cost, self.policy_version, "ev_recent>0")
+        return PolicyDecision("CLEAR", ev, b_at_risk, p, cost, self.policy_version, "ev_recent<=0")
+
+
 class OraclePolicy:
     """EVALUATION-ONLY upper-bound oracle using true labels and stolen inflows.
 

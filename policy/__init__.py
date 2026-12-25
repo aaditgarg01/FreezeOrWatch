@@ -3,6 +3,7 @@
 from policy.policies import (
     Action,
     EVPolicy,
+    EVRecentInflowPolicy,
     FixedThresholdPolicy,
     OraclePolicy,
     PolicyDecision,
@@ -14,9 +15,11 @@ from policy.replay import (
     PolicyReplayMetrics,
     TunedThresholdArtifact,
     evaluate_policy_on_seeds,
+    evaluate_threshold_grid_on_cal,
     load_tuned_threshold,
     run_single_seed_replay,
     save_tuned_threshold,
+    select_threshold_from_grid,
     tune_threshold_on_cal,
 )
 
@@ -24,6 +27,7 @@ __all__ = [
     "Action",
     "DEFAULT_THRESHOLD_GRID",
     "EVPolicy",
+    "EVRecentInflowPolicy",
     "FixedThresholdPolicy",
     "OraclePolicy",
     "PolicyDecision",
@@ -32,8 +36,10 @@ __all__ = [
     "TunedThresholdArtifact",
     "TunedThresholdPolicy",
     "evaluate_policy_on_seeds",
+    "evaluate_threshold_grid_on_cal",
     "load_tuned_threshold",
     "run_single_seed_replay",
     "save_tuned_threshold",
+    "select_threshold_from_grid",
     "tune_threshold_on_cal",
 ]

@@ -12,6 +12,7 @@ from features import FEATURE_COLUMNS
 from models.detector import DetectorPrediction, MuleDetector, load_detector
 from policy import (
     EVPolicy,
+    EVRecentInflowPolicy,
     FixedThresholdPolicy,
     OraclePolicy,
     TunedThresholdPolicy,
@@ -140,6 +141,100 @@ class TestPolicy(unittest.TestCase):
         # Cost multiplier 0.5x: consumer C becomes 250 -> 200 - 150 = +50 > 0 -> FREEZE
         ev_half = EVPolicy(COSTS, cost_multiplier=0.5)
         self.assertEqual(ev_half.decide(_snap("c", "consumer", 500.0), _ok_pred(0.4)).action, "FREEZE")
+
+    def test_ev_recent_inflow_uses_min_balance_and_24h_inflow(self) -> None:
+        evr = EVRecentInflowPolicy(COSTS, cost_multiplier=1.0)
+        self.assertFalse(evr.is_oracle)
+        # Consumer C=500, balance=5000, in_sum_24h=500 -> B=500 (not 5000!)
+        # At p=0.4: EV = 0.4*500 - 0.6*500 = -100 -> CLEAR (whereas raw ev_rule would freeze!)
+        self.assertEqual(
+            evr.decide(_snap("c", "consumer", 5000.0), _ok_pred(0.4), recent_inflow_24h=500.0).action,
+            "CLEAR",
+        )
+        # At p=0.5: EV == 0 -> CLEAR (strict >)
+        self.assertEqual(
+            evr.decide(_snap("c", "consumer", 5000.0), _ok_pred(0.5), recent_inflow_24h=500.0).action,
+            "CLEAR",
+        )
+        # At p=0.51: EV = +10 > 0 -> FREEZE
+        dec = evr.decide(_snap("c", "consumer", 5000.0), _ok_pred(0.51), recent_inflow_24h=500.0)
+        self.assertEqual(dec.action, "FREEZE")
+        self.assertAlmostEqual(dec.balance_at_risk, 500.0)
+        # When balance < in_sum_24h, caps at balance
+        dec_cap = evr.decide(_snap("c", "consumer", 200.0), _ok_pred(0.8), recent_inflow_24h=5000.0)
+        self.assertAlmostEqual(dec_cap.balance_at_risk, 200.0)
+        # Missing in_sum_24h returns REVIEW and never freezes
+        dec_miss = evr.decide(_snap("c", "consumer", 5000.0), _ok_pred(0.99), recent_inflow_24h=None)
+        self.assertEqual(dec_miss.action, "REVIEW")
+
+    def test_net_value_at_freeze_and_ff_rate_cap(self) -> None:
+        from policy.replay import _aggregate_seed_metrics
+
+        agg = _aggregate_seed_metrics(
+            "test",
+            1.0,
+            [
+                {
+                    "total_stolen_received": 1500.0,
+                    "stolen_held_at_freeze": 1000.0,
+                    "stolen_held_after_freeze": 500.0,
+                    "false_freezes": 1,
+                    "total_legit": 100,
+                    "false_freeze_cost_total": 500.0,
+                    "review_count": 0,
+                    "review_cost_total": 0.0,
+                    "mules_frozen": 1,
+                    "total_mules": 1,
+                    "blocked_outflows": 1,
+                    "decisions_made": 5,
+                }
+            ],
+        )
+        self.assertAlmostEqual(agg.net_value, 1000.0)  # 1500 - 500
+        self.assertAlmostEqual(agg.net_value_at_freeze, 500.0)  # 1000 - 500
+
+        # When only a high-FF threshold is positive, ff_rate <= 0.005 must pick never_freeze
+        from policy.replay import select_threshold_from_grid
+
+        cfg = load_config(CONFIG_PATH)
+        det = _StubDetector(lambda _: 0.5)
+        grid = [
+            {
+                "threshold": None,
+                "never_freeze": True,
+                "stolen_held_at_freeze": 0.0,
+                "stolen_held_after_freeze": 0.0,
+                "stolen_held_total": 0.0,
+                "false_freezes": 0,
+                "total_legit": 1000,
+                "false_freeze_rate": 0.0,
+                "false_freeze_cost_at_1x": 0.0,
+                "review_cost_total": 0.0,
+                "accounts_frozen": 0,
+                "mules_frozen": 0,
+                "total_mules": 10,
+            },
+            {
+                "threshold": 0.3,
+                "never_freeze": False,
+                "stolen_held_at_freeze": 5000.0,
+                "stolen_held_after_freeze": 2000.0,
+                "stolen_held_total": 7000.0,
+                "false_freezes": 10,
+                "total_legit": 1000,
+                "false_freeze_rate": 0.010,  # > 0.005 cap
+                "false_freeze_cost_at_1x": 2000.0,
+                "review_cost_total": 0.0,
+                "accounts_frozen": 15,
+                "mules_frozen": 5,
+                "total_mules": 10,
+            },
+        ]
+        art = select_threshold_from_grid(
+            cfg, det, "full", grid, cost_multiplier=1.0, max_false_freeze_rate=0.005
+        )
+        self.assertTrue(art.never_freeze)
+        self.assertEqual(art.cal_net_value_in_sample, 0.0)
 
     def test_threshold_tie_breaking_never_freeze_and_already_frozen(self) -> None:
         fixed = FixedThresholdPolicy(threshold=0.9, false_freeze_cost_by_type=COSTS)

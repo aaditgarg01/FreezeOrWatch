@@ -1,0 +1,77 @@
+{
+  "frozen_before_test_seeds": true,
+  "frozen_at_utc": "2026-12-25T08:59:18.627142+00:00",
+  "variant": "full",
+  "model_version": "lgbm-full-41768ff0-v1",
+  "config_hash": "41768ff01cae",
+  "cal_seeds": [
+    200,
+    201,
+    202
+  ],
+  "cal_window_days": [
+    15.0,
+    22.0
+  ],
+  "tuned_by_cost_multiplier": {
+    "0.5x": {
+      "threshold": 0.3,
+      "never_freeze": false,
+      "cal_net_value_in_sample": 52624.08,
+      "cal_net_value_at_freeze_in_sample": 20459.81,
+      "cal_false_freeze_rate_in_sample": 0.019791666666666666
+    },
+    "1.0x": {
+      "threshold": 0.35,
+      "never_freeze": false,
+      "cal_net_value_in_sample": 38436.5,
+      "cal_net_value_at_freeze_in_sample": 11196.25,
+      "cal_false_freeze_rate_in_sample": 0.01597222222222222
+    },
+    "2.0x": {
+      "threshold": 0.55,
+      "never_freeze": false,
+      "cal_net_value_in_sample": 21349.69,
+      "cal_net_value_at_freeze_in_sample": 16867.32,
+      "cal_false_freeze_rate_in_sample": 0.0024305555555555556
+    },
+    "4.0x": {
+      "threshold": 0.6,
+      "never_freeze": false,
+      "cal_net_value_in_sample": 17501.37,
+      "cal_net_value_at_freeze_in_sample": 14156.97,
+      "cal_false_freeze_rate_in_sample": 0.001736111111111111
+    }
+  },
+  "tuned_ff_le_005_by_cost_multiplier": {
+    "0.5x": {
+      "threshold": 0.55,
+      "never_freeze": false,
+      "cal_net_value_in_sample": 25699.69,
+      "cal_net_value_at_freeze_in_sample": 21217.32,
+      "cal_false_freeze_rate_in_sample": 0.0024305555555555556
+    },
+    "1.0x": {
+      "threshold": 0.55,
+      "never_freeze": false,
+      "cal_net_value_in_sample": 24249.69,
+      "cal_net_value_at_freeze_in_sample": 19767.32,
+      "cal_false_freeze_rate_in_sample": 0.0024305555555555556
+    },
+    "2.0x": {
+      "threshold": 0.55,
+      "never_freeze": false,
+      "cal_net_value_in_sample": 21349.69,
+      "cal_net_value_at_freeze_in_sample": 16867.32,
+      "cal_false_freeze_rate_in_sample": 0.0024305555555555556
+    },
+    "4.0x": {
+      "threshold": 0.6,
+      "never_freeze": false,
+      "cal_net_value_in_sample": 17501.37,
+      "cal_net_value_at_freeze_in_sample": 14156.97,
+      "cal_false_freeze_rate_in_sample": 0.001736111111111111
+    }
+  },
+  "in_sample_note": "All calibration-seed metrics are IN-SAMPLE. ev_recent_inflow was added after seeing initial calibration results for ev_rule."
+}
