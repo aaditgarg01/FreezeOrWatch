@@ -70,6 +70,27 @@ Recorded on 2026-12-25 following review of [Freeze or Watch PRD and TRD.pdf](Fre
     - **False-freeze target gate**: any policy with **`false_freeze_rate > 0.5%` (`> 0.005`)** on the unseen test seeds is explicitly reported as **FAILING the false-freeze target**, regardless of its net value.
     - Full benchmark reports all 6 policies (`fixed_p>0.9`, `tuned_thr`, `tuned_ff<=0.5%`, `ev_rule`, `ev_recent_inflow`, `oracle_upper_bound`) across `C = 0.5x, 1.0x, 2.0x, 4.0x` with mean and 95% confidence intervals across the 20 unseen seeds (`300–319`), plus detector variant comparison (`full`, `no_graph`, `txn_only`).
 
+12. **v2 design decisions & Phase 0 go/no-go rule (frozen before Phase 0 on `500–504`).**
+    - **Scope**: cash-out timing model + optimal stopping only. Simulator (`configs/v1_default.yaml`), frozen detectors (`lgbm-full-41768ff0-v1`), `C` values, and all v1 results stay untouched.
+    - **Evaluation window**: days `[22, 30)` for both tuning seeds (`500–504`) and test seeds (`400–419`).
+    - **Seed splits**: `stopping_train_seeds = [600..609]` (disjoint, for fitting backward regression `W` only); `tuning_seeds = [500..504]` (strictly for tuning `tuned_thr_v2` and `λ`); `test_seeds = [400..419]` (20 unseen seeds, run once). Timing model trains on `train_seeds` (`100–104`, `[0, 15)`).
+    - **False-freeze constraint**: tune both `tuned_thr_v2` and `λ` at **`false_freeze_rate <= 0.40%`** on `500–504` (safety buffer); test gate stays **`<= 0.50%`** at `C = 1.0x`.
+    - **Metrics**: primary = **`net_at_freeze`**; secondary = `net_total` and **`in_window_recovery`** (policy-independent denominator from the no-freeze reference replay: stolen inflows in `[22, 30)` plus pre-existing stolen balance held by active mules at day 22).
+    - **Timing model**: discrete-time LightGBM hazard (no new dependencies; `lifelines`/`scikit-survival` not installed).
+    - **Phase 0 go/no-go rule** (evaluated on `tuning_seeds` `500–504` only, test seeds `400–419` untouched):
+      - Deciding metric: **`oracle_timing_same_mules − tuned_thr_v2`** on **`net_at_freeze`**, using the exact same detected mule accounts and exact same false freezes as `tuned_thr_v2`.
+      - **GO** only if mean gain is **`>= 20%`** of `tuned_thr_v2`'s mean `net_at_freeze` **AND** the **paired 95% CI** (`n = 5`, `t_crit = 2.776`) is entirely above zero.
+      - **`oracle_timing_peak`** (full timing oracle, `0` false freezes) is reported as context only.
+
+13. **Phase 0 NO-GO — pivoting v2 from timing/stopping to detection.**
+    - Evaluated on `tuning_seeds` `500–504` (`window=[22, 30)`, `C=1.0x`, `ff_rate <= 0.40%`, `config_hash=41768ff01cae`, frozen `lgbm-full-41768ff0-v1`). Test seeds `400–419` were not touched.
+    - Baseline `tuned_thr_v2` selected `threshold=0.80` (`net_at_freeze = $2,588.99/seed`, `net_total = $3,945.59/seed`, `ff_rate = 0.104%`, `7/64` active mules caught, `57/64` missed).
+    - `oracle_timing_same_mules` achieved `$4,493.05/seed` on `net_at_freeze` (same 7 mules, same 5 false freezes):
+      - Mean diff: **`+$1,904.05/seed` (`+73.5%` of baseline)** — Condition 1 (`>= 20%`) **PASS**.
+      - Paired 95% CI (`n=5`, `t_crit=2.776`): **`[−$1,333.96, +$5,142.06]`** — Condition 2 (entirely `> 0`) **FAIL**.
+    - Context: `oracle_timing_peak = $31,404.71/seed` (`98.37%` in-window recovery); `wait_from_trigger − base = +$1,356.60/seed` (`[−$950.11, +$3,663.31]`); `oracle_v1_first_inflow` `net_at_freeze = $8,092.21/seed`.
+    - **Decision: NO-GO on timing/stopping.** Do not build the survival model or backward-regression stopping policy. The dominant bottleneck is **detection** (`+$26,912/seed` detection gap vs. `+$1,904/seed` pure timing gap; `57/64` active mules missed under `ff_rate <= 0.40%`). Next step: detection plan in [`docs/V2_DETECTION_PLAN.md`](V2_DETECTION_PLAN.md).
+
 ## Answers to PRD/TRD Open Questions
 
 | # | Topic | v1 Decision |
