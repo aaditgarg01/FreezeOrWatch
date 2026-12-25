@@ -97,6 +97,17 @@ Recorded on 2026-12-25 following review of [Freeze or Watch PRD and TRD.pdf](Fre
     - **Gate 2** (only if Gate 1 passes): both `5`-seed and `40`-seed models use the **exact same threshold-tuning procedure** on `500–514`, frozen before running `400–419` once.
     - Experiment 2 missed-mule failure analysis stays on **`500–504`** only. Test seeds `400–419` stay untouched.
 
+15. **Experiment 1 Gate 1 PASS, Experiment 2 takeaway, and frozen Gate 2 bundle (`400–419`).**
+    - **Experiment 1 screening change (transparency log)**: full-grid replay screening over all `37` thresholds × `15` seeds was replaced during Experiment 1 with **exact batch scoring over all `[22, 30)` rows**, followed by **genuine full feedback-replay verification** on the top eligible (`ff <= 0.45%`) candidates (`lc_5`, `lc_10`, `lc_20`, `lc_40`, `v1_ref`). Final selected thresholds and all reported metrics come from exact full feedback replay.
+    - **Experiment 1 Gate 1 PASS (`500–514`, `[22, 30)`, `C=1.0x`, `ff<=0.40%`, `lc_40` vs. `lc_5`)**:
+      - `lc_40` (`thr=0.55`): `net_at_freeze = $10,456.70/seed` (`ff=0.201%`, `61/215` active mules, `raw_PR=0.4066`, `cal_PR=0.3711`).
+      - `lc_5` (`thr=0.60`): `net_at_freeze = $3,453.31/seed` (`ff=0.111%`, `20/215` active mules, `raw_PR=0.3088`, `cal_PR=0.2874`).
+      - Paired gain `(lc_40 − lc_5)`: **`+$7,003.39/seed`** (`[+$4,117.84, +$9,888.95]`), **`+41`** active mules caught, **`+0.0978`** raw decision PR-AUC.
+    - **Experiment 2 takeaway (`500–504`, frozen v1 model, `57/64` active mules missed @ `thr=0.80`)**:
+      - Primarily **low score + `rent_split` overlap**: `18/19` blocking top-`0.40%` legit accounts are `rent_split`, and `49/57` missed mules rank below the 19th-highest legit account on `p_raw` (`0.5717`). Not primarily too few events (`34/57` had `4+` active events up to peak), not late post-drain triggers (`0/57`), and not `small_business` cost mix (`3/19`).
+      - Secondary: isotonic plateau tie compression (`23` plateaus `> 0.30`; `5` missed mules with `p_raw > 0.5717` flattened onto `p_cal == 0.3989`).
+    - **Gate 2 freeze**: keeping **calibrated scores** even though raw looked better on `500–514`. Frozen bundle committed at [`configs/policy_bundle_v2.json`](../configs/policy_bundle_v2.json) with SHA-256 hashes of `lc_5`, `lc_40`, and `v1_context` (`configs/policy_bundle_v1.json`) prior to generating any seed in `400–419`. Gate 2 unchanged: `lc_40 − lc_5` paired 95% CI on `net_at_freeze` entirely `> 0`, and `lc_40` `false_freeze_rate <= 0.50%`.
+
 ## Answers to PRD/TRD Open Questions
 
 | # | Topic | v1 Decision |

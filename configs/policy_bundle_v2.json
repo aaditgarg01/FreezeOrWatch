@@ -1,0 +1,54 @@
+{
+  "frozen_before_test_seeds": true,
+  "frozen_at_utc": "2026-12-25T13:11:30+00:00",
+  "config_hash": "41768ff01cae",
+  "variant": "full",
+  "use_calibrated_scores": true,
+  "tuning_seeds": [500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514],
+  "test_seeds": [400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 419],
+  "window_days": [22.0, 30.0],
+  "cost_multiplier": 1.0,
+  "tuning_objective": "net_at_freeze",
+  "tuning_ff_limit": 0.004,
+  "test_ff_limit": 0.005,
+  "models": {
+    "lc_5": {
+      "model_dir": "data/models/v2_lc_5",
+      "model_version": "lgbm-full-lc5-41768ff0-v2",
+      "bundle_sha256": "0db14cae146da0299f595c3e0718a253d38041338e57ba8f341023a48354b404",
+      "train_seeds": [1000, 1001, 1002, 1003, 1004],
+      "cal_seeds": [1100, 1101, 1102, 1103, 1104],
+      "threshold": 0.6,
+      "never_freeze": false,
+      "tune_net_at_freeze_mean": 3453.31,
+      "tune_ff_rate": 0.001111,
+      "tune_active_mules": 20,
+      "tune_raw_pr_auc_decision": 0.3088,
+      "tune_cal_pr_auc_decision": 0.2874
+    },
+    "lc_40": {
+      "model_dir": "data/models/v2_lc_40",
+      "model_version": "lgbm-full-lc40-41768ff0-v2",
+      "bundle_sha256": "a826194cbad375b03366e24146cbb2bac352790402f6104b9c0baafd4fb8cb27",
+      "train_seeds_range": [1000, 1039],
+      "cal_seeds": [1100, 1101, 1102, 1103, 1104],
+      "threshold": 0.55,
+      "never_freeze": false,
+      "tune_net_at_freeze_mean": 10456.7,
+      "tune_ff_rate": 0.002014,
+      "tune_active_mules": 61,
+      "tune_raw_pr_auc_decision": 0.4066,
+      "tune_cal_pr_auc_decision": 0.3711
+    }
+  },
+  "v1_context_only": {
+    "source_bundle": "configs/policy_bundle_v1.json",
+    "model_dir": "data/models/full",
+    "model_version": "lgbm-full-41768ff0-v1",
+    "bundle_sha256": "dc77be31667fd84f5337922bc14b0318ea74f028b70cd024d25733571ff6dbf9",
+    "threshold_from_v1_bundle_ff_le_005_1x": 0.55,
+    "never_freeze": false,
+    "note": "Evaluated on 400-419 strictly as context reference; Gate 2 compares lc_40 vs lc_5 only."
+  },
+  "gate_2_rule": "PASS iff paired 95% CI (n=20, t_crit=2.093) of (lc_40 - lc_5) on net_at_freeze at C=1.0x is entirely above zero AND lc_40 false_freeze_rate <= 0.005."
+}
