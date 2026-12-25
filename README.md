@@ -122,9 +122,14 @@ We first tested whether better freeze **timing** on the frozen v1 detector could
 ### v2 Reproduction Command
 
 ```bash
-# Verify bundle SHA-256 hashes and Gate 2 stats from committed results (does not rerun or overwrite)
-.venv/bin/python -m eval.reproduce_v2 --verify-only
+# Exact environment (from the working .venv)
+python3.13 -m venv .venv && .venv/bin/pip install -r requirements-lock.txt
 
-# Full replay into a separate directory (leaves committed results/v2_* untouched)
-.venv/bin/python -m eval.reproduce_v2 --out-dir /tmp/freeze_or_watch_v2_repro
+# Fresh clone (rebuilds missing lc_5, lc_40, v1_context from original seeds without retuning,
+# warns if rebuilt pickle bytes differ in SHA-256, replays 400-419 into /tmp without overwriting
+# results/, and fails unless every per-seed row matches results/v2_per_seed_results.csv)
+.venv/bin/python -m eval.reproduce_v2 --train-if-missing
+
+# Fast check when models already exist (does not rerun test seeds or overwrite results/)
+.venv/bin/python -m eval.reproduce_v2 --verify-only
 ```

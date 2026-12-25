@@ -108,6 +108,14 @@ Recorded on 2026-12-25 following review of [Freeze or Watch PRD and TRD.pdf](Fre
       - Secondary: isotonic plateau tie compression (`23` plateaus `> 0.30`; `5` missed mules with `p_raw > 0.5717` flattened onto `p_cal == 0.3989`).
     - **Gate 2 freeze**: keeping **calibrated scores** even though raw looked better on `500–514`. Frozen bundle committed at [`configs/policy_bundle_v2.json`](../configs/policy_bundle_v2.json) with SHA-256 hashes of `lc_5`, `lc_40`, and `v1_context` (`configs/policy_bundle_v1.json`) prior to generating any seed in `400–419`. Gate 2 unchanged: `lc_40 − lc_5` paired 95% CI on `net_at_freeze` entirely `> 0`, and `lc_40` `false_freeze_rate <= 0.50%`.
 
+16. **Fresh-clone v2 reproduction fix (`eval/reproduce_v2.py` + `requirements-lock.txt`).**
+    - Retraining check in the pinned `.venv` (`requirements-lock.txt`, 93 pinned packages):
+      - `lc_5`: **byte-identical** SHA-256 (`0db14cae146da029...`), booster string equal, isotonic equal, max `|Δ p_raw| = |Δ p_cal| = 0.000e+00`.
+      - `v1_context`: **byte-identical** SHA-256 (`dc77be31667fd84f...`), booster string equal, isotonic equal, max `|Δ p_raw| = |Δ p_cal| = 0.000e+00`.
+      - `lc_40`: **NOT byte-identical** (`2c4509757f6d2a0d... != a826194cbad375b0...`), **but** `booster_.model_to_string()` is identical, isotonic thresholds are identical, and max `|Δ p_raw| = |Δ p_cal| = 0.000e+00` (`pickle` serialization byte difference only).
+    - Policy applied in `eval/reproduce_v2.py`: `config_hash` remains **strict**, pre-existing model SHA-256 checks remain **strict**, and freshly rebuilt models (`--train-if-missing`) **warn on SHA-256 mismatch** and **require exact row-for-row agreement with committed `results/v2_per_seed_results.csv`** (failing loudly if any seed differs; `--verify-only` is disallowed when rebuilt hashes differ).
+    - `--train-if-missing` rebuilds `lc_5` (`1000–1004`, cal `1100–1104`, `float32`), `lc_40` (`1000–1039`, cal `1100–1104`, `float32`), and `v1_context` (`100–104`, cal `200–202`, `float64`) without ever retuning thresholds or overwriting committed `results/`.
+
 ## Answers to PRD/TRD Open Questions
 
 | # | Topic | v1 Decision |
