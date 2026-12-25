@@ -36,11 +36,12 @@ TXN_ONLY_FEATURE_COLUMNS: Tuple[str, ...] = (
     "account_age_hours",
 )
 
-# Rolling window features (inclusive [t - W, t]) over 5m, 1h, and 24h.
+# Rolling window features (inclusive [t - W, t]) over 5m, 1h, 24h, and 7d.
 ROLLING_WINDOWS: Tuple[Tuple[str, int], ...] = (
     ("5m", 5 * 60 * 1_000_000_000),
     ("1h", 60 * 60 * 1_000_000_000),
     ("24h", 24 * 60 * 60 * 1_000_000_000),
+    ("7d", 7 * 24 * 60 * 60 * 1_000_000_000),
 )
 
 ROLLING_WINDOW_FEATURE_COLUMNS: Tuple[str, ...] = tuple(
@@ -66,9 +67,6 @@ TIMING_AND_HISTORY_FEATURE_COLUMNS: Tuple[str, ...] = (
     "is_external_counterparty",
     "in_ext_frac_24h",
     "out_ext_frac_24h",
-    "prior_txn_count",
-    "prior_in_count",
-    "prior_out_count",
     "time_since_prev_txn_min",
     "time_since_prev_inflow_min",
     "time_since_prev_outflow_min",
@@ -82,17 +80,17 @@ NON_GRAPH_FEATURE_COLUMNS: Tuple[str, ...] = (
     *TIMING_AND_HISTORY_FEATURE_COLUMNS,
 )
 
-# Incremental directed-graph features (maintained without recomputing full graph).
+# Incremental directed-graph features (fixed 7d / 24h / 1h windows; no cumulative history).
 GRAPH_FEATURE_COLUMNS: Tuple[str, ...] = (
-    "in_degree_cum",
-    "out_degree_cum",
     "in_degree_1h",
     "out_degree_1h",
     "in_degree_24h",
     "out_degree_24h",
-    "fan_in_out_ratio_cum",
+    "in_degree_7d",
+    "out_degree_7d",
     "fan_in_out_ratio_24h",
-    "counterparty_is_new",
+    "fan_in_out_ratio_7d",
+    "counterparty_is_new_7d",
     "in_repeat_sender_frac_24h",
     "short_cycle_2_24h",
     "short_cycle_3_24h",

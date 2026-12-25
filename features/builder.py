@@ -36,9 +36,11 @@ from simulator.runner import TransactionEvent, replay_events
 
 _NS_PER_MIN = 60_000_000_000.0
 _NS_PER_HOUR = 3_600_000_000_000.0
+_MAX_GAP_MIN = 7.0 * 1440.0
 _WIN_5M_NS = ROLLING_WINDOWS[0][1]
 _WIN_1H_NS = ROLLING_WINDOWS[1][1]
 _WIN_24H_NS = ROLLING_WINDOWS[2][1]
+_WIN_7D_NS = ROLLING_WINDOWS[3][1]
 
 _CHANNEL_INDEX: Dict[str, int] = {ch: i for i, ch in enumerate(CANONICAL_CHANNELS)}
 _ACCT_TYPE_INDEX: Dict[str, int] = {t: i for i, t in enumerate(CANONICAL_ACCOUNT_TYPES)}
@@ -116,7 +118,7 @@ class _WindowState:
 
 @dataclass
 class _AccountRollingState:
-    """Mutable point-in-time state for a single internal account."""
+    """Mutable point-in-time state for a single internal account (bounded to 7d)."""
 
     win_5m: _WindowState = field(default_factory=lambda: _WindowState(_WIN_5M_NS))
     win_1h: _WindowState = field(
@@ -125,18 +127,15 @@ class _AccountRollingState:
     win_24h: _WindowState = field(
         default_factory=lambda: _WindowState(_WIN_24H_NS, in_cp_counts={}, out_cp_counts={})
     )
+    win_7d: _WindowState = field(
+        default_factory=lambda: _WindowState(_WIN_7D_NS, in_cp_counts={}, out_cp_counts={})
+    )
     # Strictly chronological inflow timestamps within 24h for inflow_span_24h_min
     inflow_ts_24h: Deque[int] = field(default_factory=deque)
-    # Cumulative counts and last-seen timestamps (ns)
-    txn_count: int = 0
-    in_count: int = 0
-    out_count: int = 0
+    # Last-seen timestamps (ns); gaps capped at 7d
     last_txn_ns: Optional[int] = None
     last_in_ns: Optional[int] = None
     last_out_ns: Optional[int] = None
-    # Cumulative distinct counterparties
-    in_neighbors_cum: Set[str] = field(default_factory=set)
-    out_neighbors_cum: Set[str] = field(default_factory=set)
     # Rolling 24h short-cycle event timestamps (ns)
     cycles_2_24h: Deque[int] = field(default_factory=deque)
     cycles_3_24h: Deque[int] = field(default_factory=deque)
@@ -145,6 +144,7 @@ class _AccountRollingState:
         self.win_5m.prune(now_ns)
         self.win_1h.prune(now_ns)
         self.win_24h.prune(now_ns)
+        self.win_7d.prune(now_ns)
         min_24h = now_ns - _WIN_24H_NS
         while self.inflow_ts_24h and self.inflow_ts_24h[0] < min_24h:
             self.inflow_ts_24h.popleft()
@@ -202,8 +202,9 @@ class PointInTimeFeatureBuilder:
         self._seen_txn_ids: Set[str] = set()
         self._last_ts_ns: Optional[int] = None
         self._acct_states: Dict[str, _AccountRollingState] = {}
-        # Incremental graph state (updated only for applied non-duplicate events)
-        self._seen_edges: Set[Tuple[str, str]] = set()
+        # Incremental graph state (bounded to 7d/24h windows; updated only for applied events)
+        self._recent_edge_7d_ts: Dict[Tuple[str, str], int] = {}
+        self._recent_edge_7d_prune_queue: Deque[Tuple[int, str, str]] = deque()
         self._recent_edge_ts: Dict[Tuple[str, str], int] = {}
         # Maps node -> {out_neighbor: last_ts_ns} for fast 24h 3-cycle checks
         self._recent_out_24h: Dict[str, Dict[str, int]] = {}
@@ -232,6 +233,16 @@ class PointInTimeFeatureBuilder:
                     nbrs.pop(v, None)
                     if not nbrs:
                         del recent_out[u]
+
+        min_7d = now_ns - _WIN_7D_NS
+        q7 = self._recent_edge_7d_prune_queue
+        edge7 = self._recent_edge_7d_ts
+        while q7 and q7[0][0] < min_7d:
+            ev_ns, u, v = q7.popleft()
+            edge_key = (u, v)
+            cur_ts = edge7.get(edge_key)
+            if cur_ts is not None and cur_ts <= ev_ns and cur_ts < min_7d:
+                del edge7[edge_key]
 
     def _record_short_cycles(self, now_ns: int, src: str, dst: str) -> None:
         if src == dst:
@@ -289,10 +300,7 @@ class PointInTimeFeatureBuilder:
         st: _AccountRollingState,
         is_in: bool,
         is_external_cp: bool,
-        counterparty_is_new: bool,
-        prev_txn_count: int,
-        prev_in_count: int,
-        prev_out_count: int,
+        counterparty_is_new_7d: bool,
         time_since_prev_txn_min: float,
         time_since_prev_inflow_min: float,
         time_since_prev_outflow_min: float,
@@ -307,6 +315,7 @@ class PointInTimeFeatureBuilder:
             ("5m", st.win_5m, 5.0),
             ("1h", st.win_1h, 60.0),
             ("24h", st.win_24h, 1440.0),
+            ("7d", st.win_7d, 10080.0),
         ):
             in_c = w_state.in_count
             out_c = w_state.out_count
@@ -321,7 +330,7 @@ class PointInTimeFeatureBuilder:
             feats[f"out_to_in_ratio_{w_name}"] = (out_s / in_s) if in_s > 0.0 else 0.0
             feats[f"velocity_per_min_{w_name}"] = (in_s + out_s) / w_minutes
 
-        # Timing, balance ratios & history
+        # Timing, balance ratios & bounded history
         in_c_24 = st.win_24h.in_count
         out_c_24 = st.win_24h.out_count
         in_s_24 = max(0.0, st.win_24h.in_sum)
@@ -332,9 +341,6 @@ class PointInTimeFeatureBuilder:
         feats["is_external_counterparty"] = 1.0 if is_external_cp else 0.0
         feats["in_ext_frac_24h"] = (st.win_24h.in_ext_count / in_c_24) if in_c_24 > 0 else 0.0
         feats["out_ext_frac_24h"] = (st.win_24h.out_ext_count / out_c_24) if out_c_24 > 0 else 0.0
-        feats["prior_txn_count"] = float(prev_txn_count)
-        feats["prior_in_count"] = float(prev_in_count)
-        feats["prior_out_count"] = float(prev_out_count)
         feats["time_since_prev_txn_min"] = time_since_prev_txn_min
         feats["time_since_prev_inflow_min"] = time_since_prev_inflow_min
         feats["time_since_prev_outflow_min"] = time_since_prev_outflow_min
@@ -346,21 +352,21 @@ class PointInTimeFeatureBuilder:
             feats["inflow_span_24h_min"] = 0.0
 
         if self.include_graph:
-            in_deg_cum = len(st.in_neighbors_cum)
-            out_deg_cum = len(st.out_neighbors_cum)
             in_deg_1h = len(st.win_1h.in_cp_counts) if st.win_1h.in_cp_counts else 0
             out_deg_1h = len(st.win_1h.out_cp_counts) if st.win_1h.out_cp_counts else 0
             in_deg_24h = len(st.win_24h.in_cp_counts) if st.win_24h.in_cp_counts else 0
             out_deg_24h = len(st.win_24h.out_cp_counts) if st.win_24h.out_cp_counts else 0
-            feats["in_degree_cum"] = float(in_deg_cum)
-            feats["out_degree_cum"] = float(out_deg_cum)
+            in_deg_7d = len(st.win_7d.in_cp_counts) if st.win_7d.in_cp_counts else 0
+            out_deg_7d = len(st.win_7d.out_cp_counts) if st.win_7d.out_cp_counts else 0
             feats["in_degree_1h"] = float(in_deg_1h)
             feats["out_degree_1h"] = float(out_deg_1h)
             feats["in_degree_24h"] = float(in_deg_24h)
             feats["out_degree_24h"] = float(out_deg_24h)
-            feats["fan_in_out_ratio_cum"] = in_deg_cum / (out_deg_cum + 1.0)
+            feats["in_degree_7d"] = float(in_deg_7d)
+            feats["out_degree_7d"] = float(out_deg_7d)
             feats["fan_in_out_ratio_24h"] = in_deg_24h / (out_deg_24h + 1.0)
-            feats["counterparty_is_new"] = 1.0 if counterparty_is_new else 0.0
+            feats["fan_in_out_ratio_7d"] = in_deg_7d / (out_deg_7d + 1.0)
+            feats["counterparty_is_new_7d"] = 1.0 if counterparty_is_new_7d else 0.0
             feats["in_repeat_sender_frac_24h"] = (
                 max(0.0, 1.0 - (in_deg_24h / in_c_24)) if in_c_24 > 0 else 0.0
             )
@@ -432,23 +438,36 @@ class PointInTimeFeatureBuilder:
         if dst_snap is not None:
             affected.append((True, dst_snap, src, not src_internal))
 
-        pre_stats: List[Tuple[_AccountRollingState, int, int, int, float, float, float]] = []
+        pre_stats: List[Tuple[_AccountRollingState, float, float, float]] = []
         for _, snap, _, _ in affected:
             st = self._get_state(snap.account_id)
             st.prune_all(now_ns)
-            t_prev = (now_ns - st.last_txn_ns) / _NS_PER_MIN if st.last_txn_ns is not None else -1.0
-            t_in = (now_ns - st.last_in_ns) / _NS_PER_MIN if st.last_in_ns is not None else -1.0
-            t_out = (now_ns - st.last_out_ns) / _NS_PER_MIN if st.last_out_ns is not None else -1.0
-            pre_stats.append((st, st.txn_count, st.in_count, st.out_count, t_prev, t_in, t_out))
+            t_prev = (
+                min(_MAX_GAP_MIN, (now_ns - st.last_txn_ns) / _NS_PER_MIN)
+                if st.last_txn_ns is not None
+                else -1.0
+            )
+            t_in = (
+                min(_MAX_GAP_MIN, (now_ns - st.last_in_ns) / _NS_PER_MIN)
+                if st.last_in_ns is not None
+                else -1.0
+            )
+            t_out = (
+                min(_MAX_GAP_MIN, (now_ns - st.last_out_ns) / _NS_PER_MIN)
+                if st.last_out_ns is not None
+                else -1.0
+            )
+            pre_stats.append((st, t_prev, t_in, t_out))
 
-        counterparty_is_new = False
+        counterparty_is_new_7d = False
         if self.include_graph:
             self._prune_global_graph(now_ns)
             edge_key = (src, dst)
-            counterparty_is_new = edge_key not in self._seen_edges
+            counterparty_is_new_7d = edge_key not in self._recent_edge_7d_ts
             # Record short cycles closed by this edge (using strictly prior 24h edges)
             self._record_short_cycles(now_ns, src, dst)
-            self._seen_edges.add(edge_key)
+            self._recent_edge_7d_ts[edge_key] = now_ns
+            self._recent_edge_7d_prune_queue.append((now_ns, src, dst))
             self._recent_edge_ts[edge_key] = now_ns
             nbrs = self._recent_out_24h.get(src)
             if nbrs is None:
@@ -457,41 +476,30 @@ class PointInTimeFeatureBuilder:
                 nbrs[dst] = now_ns
             self._recent_out_prune_queue.append((now_ns, src, dst))
 
-        # Mutate per-account rolling windows & cumulative counters once for this event
-        for (is_in, _, cp_id, is_ext), (st, _, _, _, _, _, _) in zip(affected, pre_stats):
+        # Mutate per-account rolling windows once for this event
+        for (is_in, _, cp_id, is_ext), (st, _, _, _) in zip(affected, pre_stats):
             entry: _WinEntry = (now_ns, is_in, amt, is_ext, cp_id)
             st.win_5m.add(entry)
             st.win_1h.add(entry)
             st.win_24h.add(entry)
-            st.txn_count += 1
+            st.win_7d.add(entry)
             st.last_txn_ns = now_ns
             if is_in:
-                st.in_count += 1
                 st.last_in_ns = now_ns
                 st.inflow_ts_24h.append(now_ns)
-                if self.include_graph:
-                    st.in_neighbors_cum.add(cp_id)
             else:
-                st.out_count += 1
                 st.last_out_ns = now_ns
-                if self.include_graph:
-                    st.out_neighbors_cum.add(cp_id)
 
         # Extract feature rows for affected internal account(s)
         rows = []
-        for (is_in, snap, _, is_ext), (st, p_txn, p_in, p_out, t_prev, t_in, t_out) in zip(
-            affected, pre_stats
-        ):
+        for (is_in, snap, _, is_ext), (st, t_prev, t_in, t_out) in zip(affected, pre_stats):
             feats = self._extract_full(
                 event=event,
                 snapshot=snap,
                 st=st,
                 is_in=is_in,
                 is_external_cp=is_ext,
-                counterparty_is_new=counterparty_is_new,
-                prev_txn_count=p_txn,
-                prev_in_count=p_in,
-                prev_out_count=p_out,
+                counterparty_is_new_7d=counterparty_is_new_7d,
                 time_since_prev_txn_min=t_prev,
                 time_since_prev_inflow_min=t_in,
                 time_since_prev_outflow_min=t_out,

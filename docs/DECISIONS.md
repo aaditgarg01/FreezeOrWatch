@@ -38,6 +38,16 @@ Recorded on 2026-12-25 following review of [Freeze or Watch PRD and TRD.pdf](Fre
    - **Known v1 limitation**: forcing all legitimate rent-split payouts to external destinations (`ext_dst_*`) removes internal rent-split payouts from v1; revisiting internal payouts for both mules and rent-split accounts is deferred past v1.
    - Diagnostic comparisons for simulator design use **train seeds only (`100–104`)** so test seeds never guide simulator choices. No further tuning is done to lower AUCs.
 
+7. **Fixed 7-day windows replace cumulative features (`features/`).**
+   - Removed all cumulative count/degree/edge features (`in_degree_cum`, `out_degree_cum`, `fan_in_out_ratio_cum`, `prior_txn_count`, `prior_in_count`, `prior_out_count`, unbounded `counterparty_is_new`).
+   - Replaced with fixed rolling 7-day windows (`in_count_7d`, `out_count_7d`, `txn_count_7d`, `in_sum_7d`, `out_sum_7d`, `net_flow_7d`, `out_to_in_ratio_7d`, `velocity_per_min_7d`, `in_degree_7d`, `out_degree_7d`, `fan_in_out_ratio_7d`, `counterparty_is_new_7d`), and capped `time_since_prev_*_min` at `10080.0` min (7 days; `-1.0` sentinel if no prior event).
+   - Prevents unbounded history drift and permanently inflated cumulative counts after a scenario ends.
+
+8. **Positive label timing refined to active stolen balance (replaces open-ended post-inflow rule in #3).**
+   - For training positives and PR-AUC evaluation, a mule account's decision row counts as **positive (`y = 1`)** only if `timestamp >= first_stolen_inflow_at` **and stolen money is still in the account after the event applies** (`stolen_balance_after > 0`).
+   - Pre-inflow mule rows AND later mule rows once stolen funds have been drained (`stolen_balance_after == 0`, including the final cash-out that empties stolen funds) are **excluded** from training positives and PR-AUC evaluation.
+   - Hidden provenance fields (`is_stolen`, `stolen_balance_after`, `first_stolen_inflow_at`, `scenario_id`) may define labels and evaluation metrics only — never features.
+
 ## Answers to PRD/TRD Open Questions
 
 | # | Topic | v1 Decision |

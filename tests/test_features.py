@@ -49,6 +49,10 @@ class TestFeatures(unittest.TestCase):
                 set(cols).isdisjoint(FORBIDDEN_FEATURE_COLUMNS),
                 f"Forbidden columns leaked: {set(cols) & FORBIDDEN_FEATURE_COLUMNS}",
             )
+            # Ensure no cumulative count/degree/edge features remain
+            cum_cols = [c for c in cols if c.endswith("_cum") or c.startswith("prior_")]
+            self.assertEqual(cum_cols, [], f"Cumulative features found: {cum_cols}")
+            self.assertNotIn("counterparty_is_new", cols)
 
         ft = build_feature_table(self.sim, include_graph=True)
         self.assertEqual(tuple(ft.features.columns), FEATURE_COLUMNS)
@@ -192,15 +196,16 @@ class TestFeatures(unittest.TestCase):
             ]
         )
         init_bal = {aid: 100_000 for aid in ("A", "B", "C", "D")}
-        # Edge sequence with a 2-cycle (A->B->A), 3-cycle (B->C->D->B), and >24h expiry
+        # Edge sequence with a 2-cycle (A->B->A), 3-cycle (B->C->D->B), >24h expiry, and >7d expiry
         edges = [
             ("t1", 0, "A", "B", 100.0),
             ("t2", 10, "B", "A", 90.0),   # closes 2-cycle A<->B
             ("t3", 20, "B", "C", 80.0),
             ("t4", 30, "C", "D", 70.0),
             ("t5", 40, "D", "B", 60.0),   # closes 3-cycle B->C->D->B
-            ("t6", 50, "A", "B", 50.0),   # repeated edge (not new; still closes 2-cycle with t2)
-            ("t7", 25 * 60, "A", "B", 40.0),  # >24h later: old 2-cycle/3-cycle expired
+            ("t6", 50, "A", "B", 50.0),   # repeated edge (not new in 7d; closes 2-cycle with t2)
+            ("t7", 25 * 60, "A", "B", 40.0),  # >24h later: 24h cycles expired; still in 7d window
+            ("t8", 9 * 24 * 60, "A", "B", 30.0),  # >7d later: 7d degree/edge expired -> new again
         ]
         txns = pd.DataFrame(
             [
@@ -240,57 +245,71 @@ class TestFeatures(unittest.TestCase):
         )
         ft = build_feature_table(syn_sim, include_graph=True)
 
-        # Reference NetworkX checks over events <= t
-        cum_g = nx.DiGraph()
+        # Reference NetworkX checks over events <= t (7d and 24h rolling windows)
         seen_history = []
         cycles2_ts: dict[str, list[pd.Timestamp]] = {aid: [] for aid in ("A", "B", "C", "D")}
         cycles3_ts: dict[str, list[pd.Timestamp]] = {aid: [] for aid in ("A", "B", "C", "D")}
 
         for tid, m, u, v, _ in edges:
             ts = t0 + pd.Timedelta(minutes=m)
-            cutoff = ts - pd.Timedelta(hours=24)
-            # Build 24h prior graph from strictly earlier events
-            win_prior = nx.DiGraph()
+            cutoff_24h = ts - pd.Timedelta(hours=24)
+            cutoff_7d = ts - pd.Timedelta(days=7)
+            # Build 24h and 7d prior graphs from strictly earlier events
+            win_prior_24h = nx.DiGraph()
+            win_prior_7d = nx.DiGraph()
             for p_ts, pu, pv in seen_history:
-                if p_ts >= cutoff:
-                    win_prior.add_edge(pu, pv)
-            if win_prior.has_edge(v, u):
+                if p_ts >= cutoff_24h:
+                    win_prior_24h.add_edge(pu, pv)
+                if p_ts >= cutoff_7d:
+                    win_prior_7d.add_edge(pu, pv)
+            if win_prior_24h.has_edge(v, u):
                 cycles2_ts[u].append(ts)
                 cycles2_ts[v].append(ts)
-            if win_prior.has_node(v) and win_prior.has_node(u):
-                for mid in win_prior.successors(v):
-                    if mid not in (u, v) and win_prior.has_edge(mid, u):
+            if win_prior_24h.has_node(v) and win_prior_24h.has_node(u):
+                for mid in win_prior_24h.successors(v):
+                    if mid not in (u, v) and win_prior_24h.has_edge(mid, u):
                         for aid in (u, v, mid):
                             cycles3_ts[aid].append(ts)
 
-            is_new = not cum_g.has_edge(u, v)
-            cum_g.add_edge(u, v)
+            is_new_7d = not win_prior_7d.has_edge(u, v)
             seen_history.append((ts, u, v))
-            win_now = nx.DiGraph()
+            win_now_24h = nx.DiGraph()
+            win_now_7d = nx.DiGraph()
             for p_ts, pu, pv in seen_history:
-                if p_ts >= cutoff:
-                    win_now.add_edge(pu, pv)
+                if p_ts >= cutoff_24h:
+                    win_now_24h.add_edge(pu, pv)
+                if p_ts >= cutoff_7d:
+                    win_now_7d.add_edge(pu, pv)
 
             for aid in (u, v):
                 idx = ft.meta.index[(ft.meta["txn_id"] == tid) & (ft.meta["account_id"] == aid)][0]
                 row = ft.features.loc[idx]
-                self.assertEqual(row["in_degree_cum"], float(cum_g.in_degree(aid)))
-                self.assertEqual(row["out_degree_cum"], float(cum_g.out_degree(aid)))
-                self.assertEqual(row["in_degree_24h"], float(win_now.in_degree(aid)))
-                self.assertEqual(row["out_degree_24h"], float(win_now.out_degree(aid)))
-                self.assertEqual(row["counterparty_is_new"], 1.0 if is_new else 0.0)
-                exp_c2 = sum(1 for c_ts in cycles2_ts[aid] if c_ts >= cutoff)
-                exp_c3 = sum(1 for c_ts in cycles3_ts[aid] if c_ts >= cutoff)
+                self.assertEqual(row["in_degree_7d"], float(win_now_7d.in_degree(aid)))
+                self.assertEqual(row["out_degree_7d"], float(win_now_7d.out_degree(aid)))
+                self.assertAlmostEqual(
+                    row["fan_in_out_ratio_7d"],
+                    win_now_7d.in_degree(aid) / (win_now_7d.out_degree(aid) + 1.0),
+                )
+                self.assertEqual(row["in_degree_24h"], float(win_now_24h.in_degree(aid)))
+                self.assertEqual(row["out_degree_24h"], float(win_now_24h.out_degree(aid)))
+                self.assertEqual(row["counterparty_is_new_7d"], 1.0 if is_new_7d else 0.0)
+                exp_c2 = sum(1 for c_ts in cycles2_ts[aid] if c_ts >= cutoff_24h)
+                exp_c3 = sum(1 for c_ts in cycles3_ts[aid] if c_ts >= cutoff_24h)
                 self.assertEqual(row["short_cycle_2_24h"], float(exp_c2))
                 self.assertEqual(row["short_cycle_3_24h"], float(exp_c3))
 
         # Check dwell time on t2 (B sends 10m after receiving from A in t1)
         b_t2_idx = ft.meta.index[(ft.meta["txn_id"] == "t2") & (ft.meta["account_id"] == "B")][0]
         self.assertAlmostEqual(ft.features.loc[b_t2_idx, "time_since_prev_inflow_min"], 10.0)
-        # First event for A has no prior txn sentinel (-1.0)
+        # First event for A has no prior txn sentinel (-1.0) and txn_count_7d == 1 (inclusive)
         a_t1_idx = ft.meta.index[(ft.meta["txn_id"] == "t1") & (ft.meta["account_id"] == "A")][0]
         self.assertEqual(ft.features.loc[a_t1_idx, "time_since_prev_txn_min"], -1.0)
-        self.assertEqual(ft.features.loc[a_t1_idx, "prior_txn_count"], 0.0)
+        self.assertEqual(ft.features.loc[a_t1_idx, "txn_count_7d"], 1.0)
+        # Gap on t8 (>7d after t7) is capped at 7d (10080.0 min)
+        a_t8_idx = ft.meta.index[(ft.meta["txn_id"] == "t8") & (ft.meta["account_id"] == "A")][0]
+        self.assertEqual(ft.features.loc[a_t8_idx, "time_since_prev_txn_min"], 10080.0)
+        self.assertEqual(ft.features.loc[a_t8_idx, "txn_count_7d"], 1.0)
+        self.assertEqual(ft.features.loc[a_t8_idx, "counterparty_is_new_7d"], 1.0)
 
     def test_out_of_order_event_raises(self) -> None:
         from simulator.ledger import LedgerResult
