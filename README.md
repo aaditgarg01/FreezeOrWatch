@@ -87,3 +87,44 @@ Full per-seed and sensitivity tables (`0.5x, 1.0x, 2.0x, 4.0x`) are in [results/
 - **Non-adaptive attackers**: senders do not probe freeze thresholds or adapt timing, amounts, or hop counts (deferred to v3).
 - **No graph gain in v1**: `full` and `no_graph` perform essentially identically (`0.2868` vs. `0.2897` decision PR-AUC raw), because `in_count_24h` closely mirrors `in_degree_24h` under a single fan-in pattern.
 - **Post-hoc policy note**: `ev_recent_inflow` was added after inspecting initial calibration-seed results for `ev_rule` (before any test seed was generated), and still fails the `<= 0.5%` false-freeze target across all four `C` values on test.
+
+---
+
+## v2 Results — Scaling Detection Training Data (`40` vs. `5` seeds)
+
+### Why v2 Pivoted Away from Timing / Optimal Stopping (Phase 0 NO-GO)
+
+We first tested whether better freeze **timing** on the frozen v1 detector could justify building a survival model and Longstaff–Schwartz optimal stopping (`tuning_seeds 500–504`, `window=[22, 30)`, `C=1.0x`, `ff_rate <= 0.40%`). The pre-registered deciding metric — `oracle_timing_same_mules − tuned_thr_v2` on `net_at_freeze` (exact same 7 caught mules and 5 false freezes) — returned **`+$1,904.05/seed`** (`+73.5%`), but its paired 95% CI (`n=5`, `t_crit=2.776`) was **`[−$1,333.96, +$5,142.06]`** → **NO-GO**. Meanwhile, `oracle_timing_peak` reached `$31,404.71/seed` (`57/64` active mules missed), showing the real bottleneck was **detection**, not timing (`+$26,912/seed` detection gap vs. `+$1,904/seed` pure timing gap). We therefore did **not** build the timing or stopping models (see [docs/DECISIONS.md](docs/DECISIONS.md) #12–#15).
+
+### Headline Result (`400–419`, 20 unseen test seeds, days `[22, 30)`, `C = 1.0x`, calibrated scores)
+
+**The gain comes purely from more training data**: identical `66` features, fixed LightGBM `DetectorConfig` hyperparameters, identical calibration seeds (`1100–1104`), and identical simulator (`config_hash: 41768ff01cae`). Both `lc_5` (`1000–1004`) and `lc_40` (`1000–1039`) used the same threshold-tuning procedure on `500–514` (`ff_rate <= 0.40%`) and were frozen with SHA-256 hashes in [configs/policy_bundle_v2.json](configs/policy_bundle_v2.json) before generating any seed in `400–419`.
+
+| Model | `thr` | `net_at_freeze` mean/seed [95% CI] | `net_total` mean/seed [95% CI] | `in_win_rec` | `ff_rate` (`ff`) | Active mules caught | PR-AUC dec (`raw` / `cal`) | PR-AUC acct (`raw` / `cal`) | Gate `<= 0.50%` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
+| **`lc_40`** (`1000–1039`) | 0.55 | **\$10,114.25** [\$7,467.91, \$12,760.60] | \$13,557.09 [\$10,453.71, \$16,660.46] | 47.69% | **0.312%** (60) | **87 / 299** | **0.3985 / 0.3669** | **0.4885 / 0.4467** | **PASS** |
+| **`lc_5`** (`1000–1004`) | 0.60 | \$4,530.25 [\$2,596.05, \$6,464.46] | \$5,309.26 [\$3,126.25, \$7,492.28] | 18.68% | 0.167% (32) | 34 / 299 | 0.2904 / 0.2755 | 0.3232 / 0.2986 | PASS |
+| *`v1_context` (ref only)* | 0.55 | \$1,866.55 [\$588.62, \$3,144.47] | \$3,338.97 [\$1,546.35, \$5,131.59] | 16.93% | 0.339% (65) | 48 / 299 | 0.2819 / 0.2577 | 0.3289 / 0.2878 | PASS |
+
+- **Gate 2 paired difference (`lc_40 − lc_5`, `n = 20`, `t_crit = 2.093`)**:
+  - **`Δ net_at_freeze`**: **`+$5,584.00/seed`** **`[+$3,493.69, +$7,674.31]`** → **PASS** (entirely above zero; `lc_40` `ff_rate = 0.312% <= 0.50%`).
+  - `Δ net_total`: `+$8,247.83/seed` `[+$5,711.19, +$10,784.46]`.
+  - `Δ in_window_recovery`: `+29.01%` `[+20.93%, +37.10%]` (policy-independent no-freeze denominator: mean `$31,005.70/seed`; context `oracle_timing_peak`: `$30,857.59/seed`).
+  - `Δ active_mules`: **`+53`** (`87` vs. `34`).
+  - `Δ ff_rate`: `+0.146%` `[+0.054%, +0.237%]`.
+- **Committed outputs**: [results/v2_benchmark_summary.json](results/v2_benchmark_summary.json), [results/v2_per_seed_results.csv](results/v2_per_seed_results.csv), MLflow experiment `freeze-or-watch-v2` (`run_id=9a42b055bd5646c08074766414f424ec`).
+
+### Important v2 Caveats
+
+- **`71%` of active mules are still missed**: `lc_40` catches `87 / 299` active mules (`212 / 299` = `70.9%` missed) under the `0.50%` false-freeze limit, largely because mule bursts overlap heavily with legitimate `rent_split` bursts.
+- **v1 and v2 are not directly comparable by raw dollar totals**: v1 evaluated on test seeds `300–319` with primary metric **`net_total`**, while v2 evaluated on test seeds `400–419` with primary metric **`net_at_freeze`** (and `v1_context` above is evaluated on `400–419` for context only).
+
+### v2 Reproduction Command
+
+```bash
+# Verify bundle SHA-256 hashes and Gate 2 stats from committed results (does not rerun or overwrite)
+.venv/bin/python -m eval.reproduce_v2 --verify-only
+
+# Full replay into a separate directory (leaves committed results/v2_* untouched)
+.venv/bin/python -m eval.reproduce_v2 --out-dir /tmp/freeze_or_watch_v2_repro
+```
