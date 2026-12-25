@@ -73,6 +73,7 @@ class TestEval(unittest.TestCase):
             detector=det,
             seeds=[900, 901],
             window_days=(22.0, 30.0),
+            measure_latency=True,
         )
         self.assertEqual(report["seeds"], [900, 901])
         hl = report["headline"]
@@ -80,6 +81,9 @@ class TestEval(unittest.TestCase):
         self.assertEqual(hl["primary_metric"], "net_total")
         self.assertIn(hl["tuned_ff_le_005"]["ff_target_status"], {"PASS", "FAIL"})
         self.assertIn(hl["ev_recent_inflow"]["ff_target_status"], {"PASS", "FAIL"})
+        self.assertGreater(len(report["paired_diffs_vs_tuned_ff005"]), 0)
+        self.assertGreater(len(report["per_seed_records"]), 0)
+        self.assertGreater(report["decision_latency_ms"]["count"], 0)
 
         # Verify loaded thresholds match frozen bundle identically across every C multiplier
         for r in report["policy_results"]:
