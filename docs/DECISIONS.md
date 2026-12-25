@@ -25,6 +25,19 @@ Recorded on 2026-12-25 following review of [Freeze or Watch PRD and TRD.pdf](Fre
      - **Tuned threshold baseline**: threshold selected on calibration seeds to maximize net value saved (so the EV policy is not merely beating a weak default)
      - **Oracle upper bound** (uses true labels and future events; evaluation-only upper bound, never a deployable policy)
 
+5. **Mule prevalence: `num_scenarios_per_30d: 40` (4.0% over 30d; ~0.9–2.1% per split window).**
+   - The initial plan informally mentioned 2–3% mules; `configs/v1_default.yaml` generates 40 mule scenarios per 1,000 accounts over the full 30-day horizon (`4.0%`).
+   - We keep `40` rather than reducing to `25–30` because:
+     1. Scenarios are stratified across the 30-day horizon, so **active mule prevalence inside each chronological split window** is already **2.0–2.1%** in train days `[0, 15)` (20–21/1,000), **0.9–1.0%** in calibration days `[15, 22)` (9–10/1,000), and **1.0%** in test days `[22, 30)` (10/1,000).
+     2. Reducing to `25–30` would leave only ~18–21 mule accounts across the 3 calibration seeds, increasing variance in isotonic calibration and threshold tuning (and only ~6–8 mules per test seed).
+     3. Keeping `40` gives ~103 train mules (5 seeds), ~29 calibration mules (3 seeds), and 200 test mules (20 seeds), while still staying well below the 75 legitimate pass-through (`rent_split`) bursts per 30 days (~1:1.9 ratio).
+
+6. **Aligned mule and rent-split support bounds & external payout shortcut fix (v1).**
+   - `pass_through_senders_max` raised from `6` to `8` (both mule and rent-split now draw from `[3, 8]` senders) and `pass_through_dwell_minutes_max` raised from `180` to `240` (both now draw from `[5, 240]` minutes), so neither class has a sender-count or dwell range only one class can reach.
+   - `pass_through_external_payout_prob` set to `1.0` (was `0.75`) so an internal payout leg no longer proves "not a mule".
+   - **Known v1 limitation**: forcing all legitimate rent-split payouts to external destinations (`ext_dst_*`) removes internal rent-split payouts from v1; revisiting internal payouts for both mules and rent-split accounts is deferred past v1.
+   - Diagnostic comparisons for simulator design use **train seeds only (`100–104`)** so test seeds never guide simulator choices. No further tuning is done to lower AUCs.
+
 ## Answers to PRD/TRD Open Questions
 
 | # | Topic | v1 Decision |

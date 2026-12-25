@@ -128,6 +128,44 @@ class TestSimulator(unittest.TestCase):
         self.assertGreater(counts["cal"], 0)
         self.assertGreater(counts["test"], 0)
 
+    def test_reference_ledger_label_timestamps_match_no_freeze_replay_across_seeds(self) -> None:
+        label_delay = pd.Timedelta(hours=self.small_cfg.mule.label_delay_hours)
+        for seed in (1, 17, 42, 100, 200, 300):
+            with self.subTest(seed=seed):
+                sim = generate_simulation(self.small_cfg, seed=seed)
+                replay = replay_events(sim)
+                hidden = replay.ledger.get_hidden_account_metrics().set_index("account_id")
+
+                for row in sim.labels.itertuples(index=False):
+                    actual_first = hidden.loc[row.account_id, "first_stolen_inflow_at"]
+                    if row.is_mule:
+                        if pd.isna(actual_first):
+                            self.assertTrue(pd.isna(row.first_stolen_inflow_at))
+                            self.assertTrue(pd.isna(row.known_at))
+                        else:
+                            self.assertEqual(row.first_stolen_inflow_at, actual_first)
+                            self.assertEqual(row.known_at, actual_first + label_delay)
+                    else:
+                        self.assertTrue(pd.isna(actual_first))
+                        self.assertTrue(pd.isna(row.first_stolen_inflow_at))
+                        self.assertTrue(pd.isna(row.known_at))
+
+                # Ensure every seed's first_stolen_inflow_at matches earliest applied stolen inflow
+                applied_ids = {r.txn_id for r in replay.results if r.status == "applied"}
+                stolen_applied = sim.transactions.merge(
+                    sim.txn_provenance[["txn_id", "is_stolen"]], on="txn_id", how="inner"
+                )
+                stolen_applied = stolen_applied[
+                    stolen_applied["is_stolen"] & stolen_applied["txn_id"].isin(applied_ids)
+                ]
+                earliest_by_acct = stolen_applied.groupby("destination_id")["timestamp"].min()
+                mules_with_inflow = sim.labels[
+                    sim.labels["is_mule"] & sim.labels["first_stolen_inflow_at"].notna()
+                ]
+                self.assertEqual(len(mules_with_inflow), len(earliest_by_acct))
+                for row in mules_with_inflow.itertuples(index=False):
+                    self.assertEqual(row.first_stolen_inflow_at, earliest_by_acct.loc[row.account_id])
+
     def test_replay_with_duplicates_and_freeze_feedback(self) -> None:
         base_replay = replay_events(self.sim)
         self.assertEqual(base_replay.duplicate_count, 0)

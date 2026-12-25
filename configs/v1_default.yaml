@@ -74,18 +74,18 @@ normal:
   # Intentionally overlaps with mule fan-in / cash-out in degree, amount, channels, timing.
   pass_through_events_per_30d: 75
   pass_through_senders_min: 3
-  pass_through_senders_max: 6
+  pass_through_senders_max: 8
   pass_through_amount_min: 90.0
   pass_through_amount_max: 1400.0
   pass_through_inflow_span_minutes_min: 10
   pass_through_inflow_span_minutes_max: 360
   pass_through_dwell_minutes_min: 5
-  pass_through_dwell_minutes_max: 180
+  pass_through_dwell_minutes_max: 240
   pass_through_payout_frac_min: 0.75
   pass_through_payout_frac_max: 1.00
   pass_through_payout_legs_min: 1
   pass_through_payout_legs_max: 3
-  pass_through_external_payout_prob: 0.75
+  pass_through_external_payout_prob: 1.0
   pass_through_external_sender_prob: 0.20
 
 mule:
