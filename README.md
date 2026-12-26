@@ -1,5 +1,7 @@
 # Freeze or Watch
 
+**Live demo:** https://freeze-or-watch.vercel.app/ (simulated data)
+
 A reproducible decision system running on **simulated transactions** for **when to freeze a suspected money mule account**—optimizing **net money saved** (`stolen money held − false-freeze costs − review costs`) rather than classification accuracy.
 
 ## Problem
