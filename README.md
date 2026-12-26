@@ -13,6 +13,7 @@ A reproducible decision system running on **simulated transactions** for **when 
 Each "seed" is one independently generated simulated world.
 
 - **v2 headline (`400–419`, 20 unseen test seeds, `C = 1.0x`)**: scaling training data from `5` to `40` seeds (`lc_40` vs. `lc_5`, identical features/hyperparameters/calibration/simulator) increased active mules caught from **`34` to `87` of `299`**, lifted `net_at_freeze` from **`$4,530` to `$10,114`/seed** (paired diff `+$5,584.00/seed`, 95% CI `[+$3,493.69, +$7,674.31]`), and kept false freezes at **`0.31%`** (`<= 0.50%` target).
+- For `lc_40`, `87` of `147` freezes (`59%`) were true mules.
 - **Timing NO-GO**: Phase 0 on tuning seeds `500–504` showed pure timing headroom on the same caught mules did not clear the go/no-go gate (`+$1,904.05/seed`, 95% CI `[−$1,333.96, +$5,142.06]`), so we did not build the survival or optimal-stopping models. **Detection looked like the bigger constraint**; the peak oracle's gap is an upper bound, not achievable gain.
 - **Still hard**: **`71%` (`212 / 299`) of active mules are still missed** under the `0.50%` false-freeze limit.
 - **Version caveat**: v1 and v2 test results use different unseen seed ranges (`300–319` vs. `400–419`) and different primary metrics (`net_total` vs. `net_at_freeze`).
