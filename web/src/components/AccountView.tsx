@@ -139,23 +139,23 @@ export function AccountView() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2.5 sm:w-auto sm:gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Back to Replay
           </Link>
-          <div className="flex items-center gap-2">
-            <label htmlFor="account-picker" className="text-xs font-semibold text-slate-700">
+          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+            <label htmlFor="account-picker" className="shrink-0 text-xs font-semibold text-slate-700">
               Account:
             </label>
             <select
               id="account-picker"
               value={acct.id}
               onChange={(e) => router.push(`/account?id=${encodeURIComponent(e.target.value)}`)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-900"
+              className="min-w-0 max-w-full flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-900 sm:flex-initial"
             >
               {pickerAccounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -216,7 +216,7 @@ export function AccountView() {
             </p>
           </div>
 
-          <dl className="grid grid-cols-2 gap-4 text-right sm:grid-cols-4">
+          <dl className="grid w-full grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-left sm:w-auto sm:grid-cols-4 sm:gap-4 sm:border-t-0 sm:pt-0 sm:text-right">
             <div>
               <dt className="text-xs text-slate-500">Peak p (cal)</dt>
               <dd className="font-mono text-lg font-bold text-slate-900 tabular-nums">{fmtScore(acct.peak_p_cal)}</dd>
@@ -398,8 +398,8 @@ export function AccountView() {
                               <span
                                 className={
                                   raised
-                                    ? "mr-1.5 inline-flex items-center rounded bg-rose-100 px-1 py-0.5 font-semibold text-rose-900"
-                                    : "mr-1.5 inline-flex items-center rounded bg-emerald-100 px-1 py-0.5 font-semibold text-emerald-900"
+                                    ? "mr-1.5 inline-flex items-center whitespace-nowrap rounded bg-rose-100 px-1 py-0.5 font-semibold text-rose-900"
+                                    : "mr-1.5 inline-flex items-center whitespace-nowrap rounded bg-emerald-100 px-1 py-0.5 font-semibold text-emerald-900"
                                 }
                               >
                                 {raised ? (
@@ -459,6 +459,9 @@ export function AccountView() {
             Scored Decision History ({acct.scores.length})
           </h2>
         </div>
+        <p className="border-b border-slate-100 bg-slate-50 px-4 py-1 text-[11px] font-medium text-slate-500 sm:hidden">
+          Swipe table sideways to see Balance, scores &amp; Action →
+        </p>
         <div
           ref={decisionsScrollRef}
           className="table-wrapper max-h-80"

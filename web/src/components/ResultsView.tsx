@@ -65,28 +65,32 @@ export function ResultsView() {
 
   const v2ChartData = [
     {
-      name: "lc_5 (5 seeds)",
+      name: "lc_5",
+      fullName: "lc_5 (5 seeds)",
       mean: lc5.net_at_freeze_per_seed_ci95.mean,
       errLow: lc5.net_at_freeze_per_seed_ci95.mean - lc5.net_at_freeze_per_seed_ci95.ci95_low,
       errHigh: lc5.net_at_freeze_per_seed_ci95.ci95_high - lc5.net_at_freeze_per_seed_ci95.mean,
       color: "#64748b",
     },
     {
-      name: "lc_40 (40 seeds)",
+      name: "lc_40",
+      fullName: "lc_40 (40 seeds)",
       mean: lc40.net_at_freeze_per_seed_ci95.mean,
       errLow: lc40.net_at_freeze_per_seed_ci95.mean - lc40.net_at_freeze_per_seed_ci95.ci95_low,
       errHigh: lc40.net_at_freeze_per_seed_ci95.ci95_high - lc40.net_at_freeze_per_seed_ci95.mean,
       color: "#1d4ed8",
     },
     {
-      name: "v1_context (ref)",
+      name: "v1_ctx",
+      fullName: "v1_context (ref)",
       mean: v1Ctx.net_at_freeze_per_seed_ci95.mean,
       errLow: v1Ctx.net_at_freeze_per_seed_ci95.mean - v1Ctx.net_at_freeze_per_seed_ci95.ci95_low,
       errHigh: v1Ctx.net_at_freeze_per_seed_ci95.ci95_high - v1Ctx.net_at_freeze_per_seed_ci95.mean,
       color: "#94a3b8",
     },
     {
-      name: "Peak oracle*",
+      name: "Oracle*",
+      fullName: "Peak oracle*",
       mean: oraclePeakCtx.mean,
       errLow: oraclePeakCtx.mean - oraclePeakCtx.ci95_low,
       errHigh: oraclePeakCtx.ci95_high - oraclePeakCtx.mean,
@@ -210,12 +214,13 @@ export function ResultsView() {
             </h3>
             <div className="mt-2 h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={v2ChartData} margin={{ top: 12, right: 12, left: -4, bottom: 18 }}>
+                <BarChart data={v2ChartData} margin={{ top: 12, right: 12, left: -2, bottom: 6 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#334155" }} interval={0} angle={-12} textAnchor="end" height={42} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#334155" }} interval={0} height={28} />
                   <YAxis tickFormatter={(v: number) => `$${(v / 1000).toFixed(0)}k`} tick={{ fontSize: 11, fill: "#64748b" }} />
                   <Tooltip
                     contentStyle={{ fontSize: 12, borderRadius: 8, borderColor: "#cbd5e1" }}
+                    labelFormatter={(_label, payload) => payload?.[0]?.payload?.fullName ?? _label}
                     formatter={(val) => [fmtMoney(Number(val), 2), "Mean / seed"]}
                   />
                   <Bar dataKey="mean" radius={[4, 4, 0, 0]} isAnimationActive={false}>
@@ -233,6 +238,9 @@ export function ResultsView() {
           </div>
 
           <div className="card lg:col-span-7">
+            <p className="border-b border-slate-100 bg-slate-50 px-3 py-1 text-[11px] font-medium text-slate-500 sm:hidden">
+              Swipe table sideways to see all columns →
+            </p>
             <div className="table-wrapper" tabIndex={0} role="region" aria-label="v2 test benchmark table">
               <table className="w-full text-left text-xs">
                 <caption className="visually-hidden">v2 Gate 2 test results across seeds 400–419</caption>
@@ -394,6 +402,9 @@ export function ResultsView() {
         </div>
 
         <div className="card">
+          <p className="border-b border-slate-100 bg-slate-50 px-3 py-1 text-[11px] font-medium text-slate-500 sm:hidden">
+            Swipe table sideways to see all columns →
+          </p>
           <div className="table-wrapper" tabIndex={0} role="region" aria-label={`v1 policy results at C=${costMult.toFixed(1)}x`}>
             <table className="w-full text-left text-xs">
               <caption className="visually-hidden">v1 policy results across seeds 300–319 at C={costMult.toFixed(1)}x</caption>
@@ -479,14 +490,17 @@ export function ResultsView() {
                 v1 Detector Ablation (raw / calibrated PR-AUC on 300–319)
               </h3>
             </div>
+            <p className="border-b border-slate-100 bg-slate-50 px-4 py-1 text-[11px] font-medium text-slate-500 sm:hidden">
+              Swipe table sideways to see all columns →
+            </p>
             <div className="table-wrapper" tabIndex={0} role="region" aria-label="v1 detector ablation table">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-600">
                   <tr>
-                    <th scope="col" className="px-4 py-2 font-semibold">Variant</th>
-                    <th scope="col" className="px-3 py-2 text-right font-semibold">PR-AUC decision (raw / cal)</th>
-                    <th scope="col" className="px-3 py-2 text-right font-semibold">PR-AUC account (raw / cal)</th>
-                    <th scope="col" className="px-4 py-2 text-right font-semibold">Brier (raw → cal)</th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-2 font-semibold">Variant</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2 text-right font-semibold">PR-AUC dec (r/c)</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2 text-right font-semibold">PR-AUC acct (r/c)</th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-2 text-right font-semibold">Brier (raw → cal)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 tabular-nums">
@@ -495,14 +509,14 @@ export function ResultsView() {
                     if (!dm) return null;
                     return (
                       <tr key={key}>
-                        <th scope="row" className="px-4 py-2 font-semibold text-slate-900">{label}</th>
-                        <td className="px-3 py-2 text-right font-mono">
+                        <th scope="row" className="whitespace-nowrap px-4 py-2 font-semibold text-slate-900">{label}</th>
+                        <td className="whitespace-nowrap px-3 py-2 text-right font-mono">
                           {dm.pr_auc_decision_raw.toFixed(4)} / {dm.pr_auc_decision_cal.toFixed(4)}
                         </td>
-                        <td className="px-3 py-2 text-right font-mono">
+                        <td className="whitespace-nowrap px-3 py-2 text-right font-mono">
                           {dm.pr_auc_account_raw_max.toFixed(4)} / {dm.pr_auc_account_cal_max.toFixed(4)}
                         </td>
-                        <td className="px-4 py-2 text-right font-mono">
+                        <td className="whitespace-nowrap px-4 py-2 text-right font-mono">
                           {dm.brier_raw.toFixed(5)} → {dm.brier_cal.toFixed(5)}
                         </td>
                       </tr>

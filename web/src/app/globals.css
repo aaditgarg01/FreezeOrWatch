@@ -121,6 +121,7 @@ body {
 .table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
+  scroll-padding-top: 2.5rem;
   container-type: inline-size;
 }
 
@@ -129,6 +130,13 @@ body {
   inset-block-start: 0;
   z-index: 1;
   background: #f8fafc;
+}
+
+/* Touch-friendly horizontal scroll area for wide diagrams on small screens */
+.graph-scroll {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  overscroll-behavior-x: contain;
 }
 
 .card {

@@ -67,7 +67,7 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
 
   const totalRows = Math.max(incoming.length, outgoing.length, 3);
   const svgWidth = 760;
-  const svgHeight = Math.max(260, totalRows * 44 + 64);
+  const svgHeight = Math.max(300, totalRows * 50 + 72);
   const boxW = 116;
   const leftBoxX = 12;
   const leftEdgeX = leftBoxX + boxW; // 128 — exact right edge of sender boxes
@@ -80,8 +80,8 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
 
   const yPos = (idx: number, count: number) => {
     if (count <= 1) return centerY;
-    const usable = svgHeight - 80;
-    return 40 + (idx / (count - 1)) * usable;
+    const usable = svgHeight - 88;
+    return 44 + (idx / (count - 1)) * usable;
   };
 
   const hiddenIn = Math.max(0, aggregated.filter((e) => e.dst === accountId).length - incoming.length);
@@ -138,12 +138,17 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
             No edges recorded in this time range.
           </div>
         ) : (
-          <svg
-            viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="h-auto w-full"
-            role="img"
-            aria-label={`Money-flow graph for ${accountId} showing ${incoming.length} incoming senders and ${outgoing.length} outgoing destinations.`}
-          >
+          <>
+            <p className="mb-1.5 px-1 text-[11px] font-medium text-slate-500 md:hidden">
+              Scroll graph sideways for readable labels, or open the counterparty table below →
+            </p>
+            <div className="graph-scroll">
+              <svg
+                viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+                className="h-auto w-full min-w-[680px]"
+                role="img"
+                aria-label={`Money-flow graph for ${accountId} showing ${incoming.length} incoming senders and ${outgoing.length} outgoing destinations.`}
+              >
             <title>Money-flow graph for {accountId}</title>
             <defs>
               <marker
@@ -217,13 +222,13 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
                   </text>
                   <text
                     x={leftEdgeX + 10}
-                    y={y1 - 9}
-                    fontSize="10"
+                    y={y1 <= centerY ? y1 - 8 : y1 + 15}
+                    fontSize="11"
                     fill="#1e40af"
                     fontWeight="600"
                     paintOrder="stroke"
                     stroke="#f8fafc"
-                    strokeWidth="4"
+                    strokeWidth="5"
                     strokeLinejoin="round"
                   >
                     {fmtMoney(e.total_amt)}
@@ -267,14 +272,14 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
                   </text>
                   <text
                     x={rightBoxX - 18}
-                    y={y2 - 10}
+                    y={y2 <= centerY ? y2 - 8 : y2 + 15}
                     textAnchor="end"
-                    fontSize="10"
+                    fontSize="11"
                     fill={hasBlocked ? "#9f1239" : "#334155"}
                     fontWeight="600"
                     paintOrder="stroke"
                     stroke="#f8fafc"
-                    strokeWidth="4"
+                    strokeWidth="5"
                     strokeLinejoin="round"
                   >
                     {fmtMoney(e.total_amt)}{hasBlocked ? ` (${e.blocked_count} blk)` : ""}
@@ -300,7 +305,9 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
             <text x={centerX} y={centerY + 14} textAnchor="middle" fontSize="10" fontWeight="600" fill={frozen ? "#9f1239" : "#1e40af"}>
               {frozen ? "FROZEN" : "ACTIVE"}
             </text>
-          </svg>
+              </svg>
+            </div>
+          </>
         )}
         <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-600">
           <span>

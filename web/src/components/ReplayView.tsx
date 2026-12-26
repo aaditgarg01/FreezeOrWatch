@@ -221,16 +221,16 @@ export function ReplayView() {
             aria-pressed={revealTruth}
             className={
               revealTruth
-                ? "inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2 text-sm font-semibold text-rose-900 shadow-sm hover:bg-rose-100"
-                : "inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
+                ? "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900 shadow-sm hover:bg-rose-100 sm:gap-2 sm:px-3.5 sm:text-sm"
+                : "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-sm hover:bg-slate-50 sm:gap-2 sm:px-3.5 sm:text-sm"
             }
           >
-            {revealTruth ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
+            {revealTruth ? <Eye className="h-4 w-4 shrink-0" aria-hidden="true" /> : <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />}
             {revealTruth ? "Hide ground truth" : "Reveal ground truth"}
           </button>
           <Link
             href="/results"
-            className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100"
+            className="inline-flex items-center whitespace-nowrap rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100 sm:px-3.5 sm:text-sm"
           >
             20-seed Results →
           </Link>
@@ -252,15 +252,23 @@ export function ReplayView() {
             <button
               type="button"
               onClick={handlePlayPause}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 sm:px-3.5"
             >
               {isPlaying ? (
                 <>
-                  <Pause className="h-4 w-4" aria-hidden="true" /> Pause
+                  <Pause className="h-4 w-4 shrink-0" aria-hidden="true" /> Pause
                 </>
               ) : (
                 <>
-                  <Play className="h-4 w-4" aria-hidden="true" /> {atEnd ? "Replay from Day 22" : "Play"}
+                  <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {atEnd ? (
+                    <>
+                      <span className="sm:hidden">Replay</span>
+                      <span className="hidden sm:inline">Replay from Day 22</span>
+                    </>
+                  ) : (
+                    "Play"
+                  )}
                 </>
               )}
             </button>
@@ -398,13 +406,18 @@ export function ReplayView() {
             of {data.meta.total_txns_in_window.toLocaleString()} applied + blocked
           </p>
         </div>
-        <div className="card p-4">
-          <p className="text-xs font-medium text-slate-500">Alerted accounts (p ≥ {data.meta.alert_queue_min_p.toFixed(2)})</p>
+        <div className="card p-3.5 sm:p-4">
+          <p className="text-xs font-medium text-slate-500">
+            Alerted accounts{" "}
+            <span className="whitespace-nowrap">(p ≥ {data.meta.alert_queue_min_p.toFixed(2)})</span>
+          </p>
           <p className="mt-1 text-2xl font-bold text-amber-800 tabular-nums">
             {stats.activeAlertedCount}
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
-            {revealTruth ? "including hidden ground-truth rows below" : "visible queue only (ground truth hidden)"}
+            {revealTruth
+              ? "alerted/frozen by current time (queue adds hidden truth)"
+              : "visible queue only (ground truth hidden)"}
           </p>
         </div>
         <div className="card p-4">
@@ -431,40 +444,82 @@ export function ReplayView() {
       {revealTruth && (
         <section
           aria-label="Revealed simulator ground truth"
-          className="rounded-xl border-2 border-rose-200 bg-rose-50/50 p-4"
+          className="space-y-3 rounded-xl border-2 border-rose-200 bg-rose-50/50 p-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-rose-950">
               Ground Truth Revealed (simulator labels — hidden in production)
             </h2>
             <span className="text-xs font-medium text-rose-800">
-              Illustration only (seed 900 full window: {data.ground_truth.summary.active_mules} active mules, {data.ground_truth.summary.rent_split_targets} rent-split targets)
+              Illustration only (seed {data.meta.seed}, days {data.meta.window_days[0]}–{data.meta.window_days[1]})
             </span>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-emerald-200 bg-white p-3">
-              <p className="text-xs font-medium text-emerald-800">Caught mules (so far)</p>
-              <p className="text-xl font-bold text-emerald-900 tabular-nums">
-                {stats.caughtSoFar} <span className="text-xs font-normal text-slate-500">/ {data.ground_truth.summary.active_mules}</span>
-              </p>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Group 1: Live as of current scrubber time */}
+            <div className="space-y-2 lg:col-span-5">
+              <h3 className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-rose-900">
+                <span className="inline-block h-2 w-2 rounded-full bg-rose-600" aria-hidden="true" />
+                Live as of {fmtSimTime(currentSec)}
+              </h3>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-lg border border-emerald-200 bg-white p-3">
+                  <p className="text-xs font-medium text-emerald-800">Caught mules</p>
+                  <p className="mt-0.5 text-xl font-bold text-emerald-900 tabular-nums">
+                    {stats.caughtSoFar}{" "}
+                    <span className="text-xs font-normal text-slate-500">
+                      / {data.ground_truth.summary.active_mules}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">frozen so far</p>
+                </div>
+                <div className="rounded-lg border border-rose-200 bg-white p-3">
+                  <p className="text-xs font-medium text-rose-800">False freezes</p>
+                  <p className="mt-0.5 text-xl font-bold text-rose-900 tabular-nums">
+                    {stats.falseFreezesSoFar}{" "}
+                    <span className="text-xs font-normal text-slate-500">
+                      / {stats.freezesSoFar.length} frozen
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">legit frozen so far</p>
+                </div>
+              </div>
             </div>
-            <div className="rounded-lg border border-rose-200 bg-white p-3">
-              <p className="text-xs font-medium text-rose-800">Missed mules (window total)</p>
-              <p className="text-xl font-bold text-rose-900 tabular-nums">
-                {data.ground_truth.summary.missed} <span className="text-xs font-normal text-slate-500">/ {data.ground_truth.summary.active_mules}</span>
-              </p>
-            </div>
-            <div className="rounded-lg border border-rose-200 bg-white p-3">
-              <p className="text-xs font-medium text-rose-800">False freezes (so far)</p>
-              <p className="text-xl font-bold text-rose-900 tabular-nums">
-                {stats.falseFreezesSoFar} <span className="text-xs font-normal text-slate-500">/ {stats.freezesSoFar.length} frozen</span>
-              </p>
-            </div>
-            <div className="rounded-lg border border-amber-200 bg-white p-3">
-              <p className="text-xs font-medium text-amber-800">Rent-split look-alikes</p>
-              <p className="text-xl font-bold text-amber-900 tabular-nums">
-                {data.ground_truth.summary.rent_split_targets}
-              </p>
+
+            {/* Group 2: Static full-window totals */}
+            <div className="space-y-2 border-t border-rose-200/80 pt-3 lg:col-span-7 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+                Full-window totals (Days {data.meta.window_days[0]}–{data.meta.window_days[1]}, fixed)
+              </h3>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <p className="text-xs font-medium text-slate-700">Final caught</p>
+                  <p className="mt-0.5 text-xl font-bold text-emerald-900 tabular-nums">
+                    {data.ground_truth.summary.caught}{" "}
+                    <span className="text-xs font-normal text-slate-500">
+                      / {data.ground_truth.summary.active_mules}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">active mules</p>
+                </div>
+                <div className="rounded-lg border border-rose-200 bg-white p-3">
+                  <p className="text-xs font-medium text-rose-800">Missed mules</p>
+                  <p className="mt-0.5 text-xl font-bold text-rose-900 tabular-nums">
+                    {data.ground_truth.summary.missed}{" "}
+                    <span className="text-xs font-normal text-slate-500">
+                      / {data.ground_truth.summary.active_mules}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">never frozen</p>
+                </div>
+                <div className="col-span-2 rounded-lg border border-amber-200 bg-white p-3 sm:col-span-1">
+                  <p className="text-xs font-medium text-amber-800">Rent-split targets</p>
+                  <p className="mt-0.5 text-xl font-bold text-amber-900 tabular-nums">
+                    {data.ground_truth.summary.rent_split_targets}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">legit look-alikes</p>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -477,15 +532,18 @@ export function ReplayView() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
             <div>
               <h2 id="alert-queue-heading" className="text-base font-semibold text-slate-900">
-                Alert & Freeze Queue ({stats.visibleAccounts.length})
+                Alert &amp; Freeze Queue ({stats.visibleAccounts.length})
               </h2>
               <p className="text-xs text-slate-500">
                 {revealTruth
-                  ? "Showing alerted/frozen accounts plus hidden ground-truth mules & rent-split targets."
+                  ? `${stats.activeAlertedCount} alerted/frozen by current time + ${Math.max(0, stats.visibleAccounts.length - stats.activeAlertedCount)} hidden ground-truth rows.`
                   : "Showing only accounts that alerted (p ≥ 0.10) or froze up to the current time."}
               </p>
             </div>
           </div>
+          <p className="border-b border-slate-100 bg-slate-50 px-4 py-1 text-[11px] font-medium text-slate-500 sm:hidden">
+            Swipe table sideways to see Status{revealTruth ? " & Ground truth" : ""} →
+          </p>
 
           <div
             className="table-wrapper max-h-[520px]"
@@ -499,12 +557,12 @@ export function ReplayView() {
               </caption>
               <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-600">
                 <tr>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">Account</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Type</th>
-                  <th scope="col" className="px-3 py-2.5 text-right font-semibold">Peak p</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Status</th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-2.5 font-semibold">Account</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">Type</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">Peak p</th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">Status</th>
                   {revealTruth && (
-                    <th scope="col" className="px-3 py-2.5 font-semibold">Ground truth</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 font-semibold">Ground truth</th>
                   )}
                 </tr>
               </thead>
