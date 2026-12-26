@@ -10,6 +10,8 @@ A reproducible decision system running on **simulated transactions** for **when 
 
 ## Summary
 
+Each "seed" is one independently generated simulated world.
+
 - **v2 headline (`400–419`, 20 unseen test seeds, `C = 1.0x`)**: scaling training data from `5` to `40` seeds (`lc_40` vs. `lc_5`, identical features/hyperparameters/calibration/simulator) increased active mules caught from **`34` to `87` of `299`**, lifted `net_at_freeze` from **`$4,530` to `$10,114`/seed** (paired diff `+$5,584.00/seed`, 95% CI `[+$3,493.69, +$7,674.31]`), and kept false freezes at **`0.31%`** (`<= 0.50%` target).
 - **Timing NO-GO**: Phase 0 on tuning seeds `500–504` showed pure timing headroom on the same caught mules did not clear the go/no-go gate (`+$1,904.05/seed`, 95% CI `[−$1,333.96, +$5,142.06]`), so we did not build the survival or optimal-stopping models. **Detection looked like the bigger constraint**; the peak oracle's gap is an upper bound, not achievable gain.
 - **Still hard**: **`71%` (`212 / 299`) of active mules are still missed** under the `0.50%` false-freeze limit.
@@ -21,7 +23,7 @@ A reproducible decision system running on **simulated transactions** for **when 
 
 ### Why v2 Pivoted Away from Timing / Optimal Stopping (Phase 0 NO-GO)
 
-We first tested whether better freeze **timing** on the frozen v1 detector could justify building a survival model and Longstaff–Schwartz optimal stopping (`tuning_seeds 500–504`, `window=[22, 30)`, `C=1.0x`, `ff_rate <= 0.40%`). The pre-registered deciding metric — `oracle_timing_same_mules − tuned_thr_v2` on `net_at_freeze` (exact same 7 caught mules and 5 false freezes) — returned **`+$1,904.05/seed`** (`+73.5%`), but its paired 95% CI (`n=5`, `t_crit=2.776`) was **`[−$1,333.96, +$5,142.06]`** → **NO-GO**. Meanwhile, `oracle_timing_peak` reached `$31,404.71/seed` (`57/64` active mules missed) — **an upper bound, not achievable gain** — suggesting **detection looked like the bigger constraint** (`+$26,912/seed` detection gap vs. `+$1,904/seed` pure timing gap). We therefore did **not** build the timing or stopping models (see [docs/DECISIONS.md](docs/DECISIONS.md) #12–#16).
+We first tested whether better freeze **timing** on the frozen v1 detector could justify building a survival model and Longstaff–Schwartz optimal stopping (`tuning_seeds 500–504`, `window=[22, 30)`, `C=1.0x`, `ff_rate <= 0.40%`). The pre-registered deciding metric — `oracle_timing_same_mules − tuned_thr_v2` on `net_at_freeze` (exact same 7 caught mules and 5 false freezes) — returned **`+$1,904.05/seed`** (`+73.5%`), but its paired 95% CI (`n=5`, `t_crit=2.776`) was **`[−$1,333.96, +$5,142.06]`** → **NO-GO**. Meanwhile, the threshold policy missed 57/64 active mules, while `oracle_timing_peak` reached `$31,404.71/seed` — **an upper bound, not achievable gain** — suggesting **detection looked like the bigger constraint** (`+$26,912/seed` detection gap vs. `+$1,904/seed` pure timing gap). We therefore did **not** build the timing or stopping models (see [docs/DECISIONS.md](docs/DECISIONS.md) #12–#16).
 
 In v1-model miss analysis on tuning seeds (`500–504`, `57/64` active mules missed), **`rent_split` overlap was the main blocker** (`18/19` top-`0.40%` blocking legit accounts were `rent_split`, and `49/57` missed mules ranked below the 19th legit account on raw score). **We haven't analysed `lc_40`'s misses.**
 
