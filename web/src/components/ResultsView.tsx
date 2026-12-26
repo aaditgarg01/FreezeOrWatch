@@ -171,7 +171,7 @@ export function ResultsView() {
           <div className="card p-4">
             <p className="text-xs font-medium text-slate-600">False-freeze rate (target ≤ {fmtPct(v2.test_ff_limit, 2)})</p>
             <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-              {fmtPct(lc40.false_freeze_rate_pooled, 3)}
+              {fmtPct(lc40.false_freeze_rate_pooled, 2)}
             </p>
             <p className="mt-0.5 text-xs text-slate-700 tabular-nums">
               {lc40.false_freezes} / {lc40.total_legit.toLocaleString()} legit accounts
@@ -268,7 +268,7 @@ export function ResultsView() {
                         <span className="text-[10px] text-rose-700">{fmtPct(m.active_mule_miss_rate, 1)} missed</span>
                       </td>
                       <td className="whitespace-nowrap px-2 py-2.5 text-right">
-                        {fmtPct(m.false_freeze_rate_pooled, 3)}
+                        {fmtPct(m.false_freeze_rate_pooled, 2)}
                         <br />
                         <span className="text-[10px] text-slate-500">({m.false_freezes})</span>
                       </td>

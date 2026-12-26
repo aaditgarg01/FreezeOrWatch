@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -30,6 +30,13 @@ import { EgoGraph } from "./EgoGraph";
 
 const DEFAULT_ACCOUNT = "acct_00090";
 
+function cleanReasonFact(text: string): string {
+  const withoutSuffix = text.replace(/\s+[—-]\s+(raised|lowered)\s+raw mule score\s+\([^)]+\)\s*$/i, "");
+  return withoutSuffix.replace(/(\b\d+)\s+([a-z][a-z\s-]*?)\(s\)/gi, (_m, num: string, noun: string) =>
+    num === "1" ? `${num} ${noun}` : `${num} ${noun}s`
+  );
+}
+
 export function AccountView() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -37,6 +44,8 @@ export function AccountView() {
   const [error, setError] = useState<string | null>(null);
   const [revealTruth, setRevealTruth] = useState(false);
   const [explainIdx, setExplainIdx] = useState(0);
+  const decisionsScrollRef = useRef<HTMLDivElement | null>(null);
+  const freezeRowRef = useRef<HTMLTableRowElement | null>(null);
 
   useEffect(() => {
     fetchDemoData()
@@ -66,6 +75,17 @@ export function AccountView() {
   useEffect(() => {
     setExplainIdx(0);
   }, [acct?.id]);
+
+  // Scroll decision history container directly to the freeze row when present
+  useEffect(() => {
+    const container = decisionsScrollRef.current;
+    const row = freezeRowRef.current;
+    if (!container || !row) return;
+    const cRect = container.getBoundingClientRect();
+    const rRect = row.getBoundingClientRect();
+    const offsetWithin = rRect.top - cRect.top + container.scrollTop;
+    container.scrollTop = Math.max(0, offsetWithin - container.clientHeight / 2 + rRect.height / 2);
+  }, [acct?.id, acct?.scores.length]);
 
   const knownAccountIds = useMemo(() => {
     if (!data) return new Set<string>();
@@ -255,7 +275,7 @@ export function AccountView() {
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData} margin={{ top: 10, right: 12, left: -16, bottom: 4 }}>
+                <LineChart data={chartData} margin={{ top: 26, right: 18, left: -16, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis
                     dataKey="day"
@@ -284,7 +304,7 @@ export function AccountView() {
                       x={acct.frozen_at_sec / DAY_SEC}
                       stroke="#be123c"
                       strokeWidth={2}
-                      label={{ value: "Freeze", position: "top", fill: "#9f1239", fontSize: 11 }}
+                      label={{ value: "Freeze", position: "top", offset: 6, fill: "#9f1239", fontSize: 11, fontWeight: 600 }}
                     />
                   )}
                   <Line type="monotone" dataKey="p_raw" stroke="#94a3b8" strokeWidth={1.5} dot={{ r: 2 }} isAnimationActive={false} />
@@ -392,7 +412,7 @@ export function AccountView() {
                                   </>
                                 )}
                               </span>
-                              {r.text}
+                              {cleanReasonFact(r.text)}
                             </span>
                             <code className="shrink-0 font-mono text-[11px] font-semibold text-slate-700 tabular-nums">
                               {r.contribution >= 0 ? "+" : ""}
@@ -439,7 +459,13 @@ export function AccountView() {
             Scored Decision History ({acct.scores.length})
           </h2>
         </div>
-        <div className="table-wrapper max-h-80" tabIndex={0} role="region" aria-labelledby="decisions-heading">
+        <div
+          ref={decisionsScrollRef}
+          className="table-wrapper max-h-80"
+          tabIndex={0}
+          role="region"
+          aria-labelledby="decisions-heading"
+        >
           <table className="w-full text-left text-xs">
             <caption className="visually-hidden">All scored decisions for {acct.id} in days 22–30</caption>
             <thead className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-600">
@@ -456,7 +482,15 @@ export function AccountView() {
             </thead>
             <tbody className="divide-y divide-slate-100 tabular-nums">
               {acct.scores.map((s) => (
-                <tr key={`${s.txn_id}-${s.dir}`} className={s.action === "FREEZE" ? "bg-rose-50/70" : "hover:bg-slate-50"}>
+                <tr
+                  key={`${s.txn_id}-${s.dir}`}
+                  ref={s.action === "FREEZE" ? freezeRowRef : undefined}
+                  className={
+                    s.action === "FREEZE"
+                      ? "border-l-4 border-l-rose-600 bg-rose-50 font-medium"
+                      : "hover:bg-slate-50"
+                  }
+                >
                   <td className="whitespace-nowrap px-4 py-2 font-mono">{fmtSimTime(s.t_sec)}</td>
                   <td className="px-3 py-2 uppercase">{s.dir}</td>
                   <td className="px-3 py-2 text-slate-600">{fmtChannel(s.ch)}</td>
@@ -466,7 +500,10 @@ export function AccountView() {
                   <td className="px-3 py-2 text-right font-mono font-semibold">{fmtScore(s.p_cal, 4)}</td>
                   <td className="px-4 py-2 font-semibold">
                     {s.action === "FREEZE" ? (
-                      <span className="text-rose-800">FREEZE</span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-900">
+                        <ShieldBan className="h-3 w-3" aria-hidden="true" />
+                        FREEZE
+                      </span>
                     ) : (
                       <span className="text-slate-600">{s.action}</span>
                     )}

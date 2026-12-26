@@ -66,11 +66,17 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
   );
 
   const totalRows = Math.max(incoming.length, outgoing.length, 3);
-  const svgHeight = Math.max(260, totalRows * 40 + 64);
-  const centerX = 360;
+  const svgWidth = 760;
+  const svgHeight = Math.max(260, totalRows * 44 + 64);
+  const boxW = 116;
+  const leftBoxX = 12;
+  const leftEdgeX = leftBoxX + boxW; // 128 — exact right edge of sender boxes
+  const centerW = 124;
+  const centerX = svgWidth / 2; // 380
+  const centerLeftX = centerX - centerW / 2; // 318
+  const centerRightX = centerX + centerW / 2; // 442
+  const rightBoxX = svgWidth - 12 - boxW; // 632 — exact left edge of destination boxes
   const centerY = svgHeight / 2;
-  const leftX = 128;
-  const rightX = 592;
 
   const yPos = (idx: number, count: number) => {
     if (count <= 1) return centerY;
@@ -133,21 +139,48 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
           </div>
         ) : (
           <svg
-            viewBox={`0 0 720 ${svgHeight}`}
+            viewBox={`0 0 ${svgWidth} ${svgHeight}`}
             className="h-auto w-full"
             role="img"
             aria-label={`Money-flow graph for ${accountId} showing ${incoming.length} incoming senders and ${outgoing.length} outgoing destinations.`}
           >
             <title>Money-flow graph for {accountId}</title>
             <defs>
-              <marker id="arrow-in" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb" />
+              <marker
+                id="arrow-in"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="9"
+                markerHeight="9"
+                markerUnits="userSpaceOnUse"
+                orient="auto"
+              >
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="#2563eb" />
               </marker>
-              <marker id="arrow-out" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" />
+              <marker
+                id="arrow-out"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="9"
+                markerHeight="9"
+                markerUnits="userSpaceOnUse"
+                orient="auto"
+              >
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="#64748b" />
               </marker>
-              <marker id="arrow-blocked" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#be123c" />
+              <marker
+                id="arrow-blocked"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="9"
+                markerHeight="9"
+                markerUnits="userSpaceOnUse"
+                orient="auto"
+              >
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="#be123c" />
               </marker>
             </defs>
 
@@ -157,30 +190,42 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
               const strokeW = 1.4 + (e.total_amt / maxAmt) * 4.2;
               const isExt = e.src.startsWith("ext_");
               const isSel = selected?.src === e.src && selected?.dst === e.dst;
+              const cp1x = leftEdgeX + 72;
+              const cp2x = centerLeftX - 72;
               return (
                 <g key={`in-${e.src}`} className="cursor-pointer" onClick={() => setSelected(e)}>
                   <path
-                    d={`M ${leftX + 58} ${y1} C ${leftX + 135} ${y1}, ${centerX - 135} ${centerY}, ${centerX - 66} ${centerY}`}
+                    d={`M ${leftEdgeX} ${y1} C ${cp1x} ${y1}, ${cp2x} ${centerY}, ${centerLeftX - 2} ${centerY}`}
                     fill="none"
                     stroke={isSel ? "#1e3a8a" : "#2563eb"}
-                    strokeOpacity={isSel ? 1 : 0.62}
+                    strokeOpacity={isSel ? 1 : 0.65}
                     strokeWidth={strokeW}
                     markerEnd="url(#arrow-in)"
                   />
                   <rect
-                    x={12}
+                    x={leftBoxX}
                     y={y1 - 13}
-                    width={116}
+                    width={boxW}
                     height={26}
                     rx={6}
                     fill={isSel ? "#eff6ff" : isExt ? "#f1f5f9" : "#ffffff"}
                     stroke={isSel ? "#1d4ed8" : "#cbd5e1"}
                     strokeWidth={isSel ? 2 : 1}
                   />
-                  <text x={70} y={y1 + 4} textAnchor="middle" fontSize="11" fill="#0f172a" fontFamily="ui-monospace, monospace">
+                  <text x={leftBoxX + boxW / 2} y={y1 + 4} textAnchor="middle" fontSize="11" fill="#0f172a" fontFamily="ui-monospace, monospace">
                     {e.src}
                   </text>
-                  <text x={leftX + 70} y={y1 - 5} fontSize="10" fill="#1e40af" fontWeight="600">
+                  <text
+                    x={leftEdgeX + 10}
+                    y={y1 - 9}
+                    fontSize="10"
+                    fill="#1e40af"
+                    fontWeight="600"
+                    paintOrder="stroke"
+                    stroke="#f8fafc"
+                    strokeWidth="4"
+                    strokeLinejoin="round"
+                  >
                     {fmtMoney(e.total_amt)}
                   </text>
                 </g>
@@ -194,10 +239,12 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
               const hasBlocked = e.blocked_count > 0;
               const isExt = e.dst.startsWith("ext_");
               const isSel = selected?.src === e.src && selected?.dst === e.dst;
+              const cp1x = centerRightX + 72;
+              const cp2x = rightBoxX - 72;
               return (
                 <g key={`out-${e.dst}`} className="cursor-pointer" onClick={() => setSelected(e)}>
                   <path
-                    d={`M ${centerX + 66} ${centerY} C ${centerX + 135} ${centerY}, ${rightX - 135} ${y2}, ${rightX - 58} ${y2}`}
+                    d={`M ${centerRightX} ${centerY} C ${cp1x} ${centerY}, ${cp2x} ${y2}, ${rightBoxX - 2} ${y2}`}
                     fill="none"
                     stroke={hasBlocked ? "#be123c" : isSel ? "#0f172a" : "#64748b"}
                     strokeOpacity={isSel || hasBlocked ? 0.95 : 0.65}
@@ -206,19 +253,30 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
                     markerEnd={hasBlocked ? "url(#arrow-blocked)" : "url(#arrow-out)"}
                   />
                   <rect
-                    x={rightX - 4}
+                    x={rightBoxX}
                     y={y2 - 13}
-                    width={116}
+                    width={boxW}
                     height={26}
                     rx={6}
                     fill={hasBlocked ? "#fff1f2" : isSel ? "#f1f5f9" : isExt ? "#f1f5f9" : "#ffffff"}
                     stroke={hasBlocked ? "#e11d48" : isSel ? "#334155" : "#cbd5e1"}
                     strokeWidth={isSel ? 2 : 1}
                   />
-                  <text x={rightX + 54} y={y2 + 4} textAnchor="middle" fontSize="11" fill={hasBlocked ? "#881337" : "#0f172a"} fontFamily="ui-monospace, monospace">
+                  <text x={rightBoxX + boxW / 2} y={y2 + 4} textAnchor="middle" fontSize="11" fill={hasBlocked ? "#881337" : "#0f172a"} fontFamily="ui-monospace, monospace">
                     {e.dst}
                   </text>
-                  <text x={rightX - 14} y={y2 - 5} textAnchor="end" fontSize="10" fill={hasBlocked ? "#9f1239" : "#334155"} fontWeight="600">
+                  <text
+                    x={rightBoxX - 18}
+                    y={y2 - 10}
+                    textAnchor="end"
+                    fontSize="10"
+                    fill={hasBlocked ? "#9f1239" : "#334155"}
+                    fontWeight="600"
+                    paintOrder="stroke"
+                    stroke="#f8fafc"
+                    strokeWidth="4"
+                    strokeLinejoin="round"
+                  >
                     {fmtMoney(e.total_amt)}{hasBlocked ? ` (${e.blocked_count} blk)` : ""}
                   </text>
                 </g>
@@ -227,9 +285,9 @@ export function EgoGraph({ accountId, edges, frozen, knownAccountIds }: EgoGraph
 
             {/* Center account node */}
             <rect
-              x={centerX - 62}
+              x={centerLeftX}
               y={centerY - 28}
-              width={124}
+              width={centerW}
               height={56}
               rx={10}
               fill={frozen ? "#fff1f2" : "#eff6ff"}

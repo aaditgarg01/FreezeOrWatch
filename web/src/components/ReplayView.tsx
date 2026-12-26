@@ -422,7 +422,7 @@ export function ReplayView() {
             {stats.blockedSoFar.length}
           </p>
           <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-            {fmtMoney(stats.blockedAmount, 0)} prevented from leaving
+            {fmtMoney(stats.blockedAmount, 0)} in outflow attempts blocked
           </p>
         </div>
       </section>
